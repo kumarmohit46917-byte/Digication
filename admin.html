@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DIGICATION Admin — Owner Control Panel</title>
+<style>
+  :root{--bg:#f1f5f9;--card:#ffffff;--ink:#0f172a;--ink2:#475569;--line:#e2e8f0;--accent:#4338ca;--accentSoft:#eef2ff;--good:#15803d;--goodBg:#dcfce7;--bad:#b91c1c;--badBg:#fee2e2;--warn:#b45309;--warnBg:#fef3c7}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  .top{background:linear-gradient(135deg,#1e1b4b,#4338ca);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:20}
+  .top h1{margin:0;font-size:17px}
+  .top small{opacity:.85;font-size:12px}
+  .wrap{max-width:960px;margin:0 auto;padding:14px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  @media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .kpi span{font-size:11px;font-weight:700;color:var(--ink2);text-transform:uppercase}
+  .kpi b{display:block;font-size:22px;margin-top:4px}
+  .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink2);padding:9px 14px;border-radius:10px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .panel.on{display:block}
+  .fgrp{margin-bottom:10px}
+  .fgrp label{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:4px}
+  .fgrp input,.fgrp select,.fgrp textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13.5px}
+  .btn{border:none;border-radius:10px;padding:10px 15px;font-weight:700;cursor:pointer;font-size:13px}
+  .btn.pri{background:var(--accent);color:#fff}
+  .btn.ok{background:var(--good);color:#fff;padding:6px 10px;font-size:12px}
+  .btn.bad{background:var(--bad);color:#fff;padding:6px 10px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:var(--bg);font-size:11px;text-transform:uppercase;color:var(--ink2)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800}
+  .badge.ok{background:var(--goodBg);color:var(--good)}
+  .badge.pend{background:var(--warnBg);color:var(--warn)}
+  .badge.rej{background:var(--badBg);color:var(--bad)}
+  #lockScreen{position:fixed;inset:0;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .lock-box{background:#1e293b;padding:22px;border-radius:18px;width:100%;max-width:340px;text-align:center}
+  .lock-box input{width:100%;padding:11px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px;text-align:center;margin:12px 0}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;display:none;z-index:80}
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <div class="lock-box">
+    <h2 style="margin:0 0 6px">&#128274; DIGICATION Admin</h2>
+    <div style="font-size:12.5px;color:#94a3b8">Owner PIN daalein (Default: 2026)</div>
+    <input type="password" id="pinIn" placeholder="Enter PIN">
+    <button class="btn pri" id="pinBtn" style="width:100%">Unlock Dashboard</button>
+  </div>
+</div>
+
+<div class="top">
+  <div>
+    <h1>&#128081; DIGICATION Owner Admin</h1>
+    <small>Students, Installs, Payments &amp; Live Question Updates</small>
+  </div>
+  <button class="btn" id="refreshBtn" style="background:rgba(255,255,255,.18);color:#fff">&#128260; Refresh</button>
+</div>
+
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi"><span>Total Installs</span><b id="kInstalls">0</b></div>
+    <div class="kpi"><span>Students Logged In</span><b id="kStudents">0</b></div>
+    <div class="kpi"><span>Payments / Revenue</span><b id="kRevenue">&#8377;0</b></div>
+    <div class="kpi"><span>Live Questions</span><b id="kQuestions">0</b></div>
+  </div>
+
+  <div class="tabs" id="tabBar">
+    <button type="button" data-t="subs" class="on">&#128179; Payments &amp; PRO</button>
+    <button type="button" data-t="students">&#127891; Students Data</button>
+    <button type="button" data-t="addq">&#10133; Add / Update Questions</button>
+    <button type="button" data-t="settings">&#9881; Setup URL</button>
+  </div>
+
+  <div class="panel on" id="p_subs">
+    <h3 style="margin-top:0">UPI Payments &amp; Approval</h3>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Student</th><th>Mobile / Email</th><th>Plan &amp; Amt</th><th>UTR</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="tbSubs"><tr><td colspan="6">Setup me Script URL daalkar Refresh dabayein.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" id="p_students">
+    <h3 style="margin-top:0">Registered Students</h3>
+    <input type="text" id="stuSearch" placeholder="Search name, mobile, email, school..." style="width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>School</th><th>Stream / Target</th><th>Time</th></tr></thead>
+        <tbody id="tbStudents"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" id="p_addq">
+    <h3 style="margin-top:0">Add New Question (Seedha App me Judega!)</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="fgrp"><label>Subject</label>
+        <select id="qSubj"><option value="en">English</option><option value="hi">Hindi</option></select>
+      </div>
+      <div class="fgrp"><label>Section</label>
+        <select id="qSec">
+          <option value="en_prose">English Prose</option>
+          <option value="en_poetry">English Poetry</option>
+          <option value="en_grm">English Grammar</option>
+          <option value="hi_gadya">Hindi Gadya</option>
+          <option value="hi_padya">Hindi Padya</option>
+        </select>
+      </div>
+    </div>
+    <div class="fgrp"><label>Chapter / Topic Tag</label><input type="text" id="qTag" placeholder="e.g. Prose 1 · Indian Civilization"></div>
+    <div class="fgrp"><label>Question</label><textarea id="qText" rows="2" placeholder="Write question here..."></textarea></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="fgrp"><label>Option A</label><input type="text" id="qA"></div>
+      <div class="fgrp"><label>Option B</label><input type="text" id="qB"></div>
+      <div class="fgrp"><label>Option C</label><input type="text" id="qC"></div>
+      <div class="fgrp"><label>Option D</label><input type="text" id="qD"></div>
+    </div>
+    <div class="fgrp"><label>Exact Correct Answer (Options me se ek)</label><input type="text" id="qAns" placeholder="Paste exact correct option text"></div>
+    <div class="fgrp"><label>Explanation (Optional)</label><input type="text" id="qExp"></div>
+    <button class="btn pri" id="addQBtn" style="width:100%">&#10133; Publish Question to App</button>
+
+    <h4 style="margin:18px 0 8px">Published Live Questions</h4>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Tag</th><th>Question</th><th>Answer</th><th>Action</th></tr></thead>
+        <tbody id="tbQs"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" id="p_settings">
+    <h3 style="margin-top:0">Google Apps Script Setup</h3>
+    <div class="fgrp"><label>Google Apps Script Web App URL</label><input type="url" id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
+    <div class="fgrp"><label>Change Admin PIN</label><input type="text" id="cfgPin" placeholder="2026"></div>
+    <button class="btn pri" id="saveCfgBtn">Save Settings &amp; Connect</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s||"").replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function toast(m){ var t=$("toast"); t.textContent=m; t.style.display="block"; setTimeout(function(){t.style.display="none";},2600); }
+  function getCfg(){ try{ return JSON.parse(localStorage.getItem("dig_admin_cfg")||"{}"); }catch(e){ return {}; } }
+  function setCfg(o){ try{ localStorage.setItem("dig_admin_cfg", JSON.stringify(o)); }catch(e){} }
+
+  var cfg = getCfg();
+  if(!cfg.url) cfg.url = "https://script.google.com/macros/s/AKfycbw1m1G8Dyd8jNMk_BqqtFrCZQInDtyyaW4ZA-8-_SYWrttT9qBQfY56z_iGL5Agp_gk/exec";
+  var pin = cfg.pin || "2026";
+  $("pinBtn").addEventListener("click", function(){
+    if($("pinIn").value === pin){ $("lockScreen").style.display="none"; loadData(); }
+    else toast("Galat PIN!");
+  });
+
+  var tbs = $("tabBar").querySelectorAll("button");
+  for(var i=0;i<tbs.length;i++){
+    tbs[i].addEventListener("click", function(){
+      for(var j=0;j<tbs.length;j++) tbs[j].classList.remove("on");
+      this.classList.add("on");
+      var t = this.getAttribute("data-t");
+      var ps = document.querySelectorAll(".panel");
+      for(var k=0;k<ps.length;k++) ps[k].classList.remove("on");
+      $("p_"+t).classList.add("on");
+    });
+  }
+
+  $("cfgUrl").value = cfg.url || "";
+  $("cfgPin").value = pin;
+  $("saveCfgBtn").addEventListener("click", function(){
+    cfg.url = ($("cfgUrl").value||"").trim();
+    cfg.pin = ($("cfgPin").value||"").trim() || "2026";
+    pin = cfg.pin;
+    setCfg(cfg);
+    toast("Settings Saved!");
+    loadData();
+  });
+
+  var allStudents = [];
+  function renderStudents(){
+    var q = ($("stuSearch").value||"").toLowerCase().trim();
+    var h = "";
+    for(var i=0;i<allStudents.length;i++){
+      var r = allStudents[i];
+      var txt = (r[1]+" "+r[2]+" "+r[3]+" "+r[4]).toLowerCase();
+      if(q && txt.indexOf(q)===-1) continue;
+      h += "<tr><td><b>"+esc(r[1])+"</b></td><td>"+esc(r[2])+"</td><td>"+esc(r[3])+"</td><td>"+esc(r[4])+"</td><td>"+esc(r[5])+" ("+esc(r[6])+")</td><td>"+esc(String(r[0]).slice(0,16))+"</td></tr>";
+    }
+    $("tbStudents").innerHTML = h || "<tr><td colspan='6'>No students yet.</td></tr>";
+  }
+  $("stuSearch").addEventListener("input", renderStudents);
+
+  function postAction(payload){
+    if(!cfg.url){ toast("Pehle Setup tab me Script URL daalein!"); return Promise.resolve(); }
+    return fetch(cfg.url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(payload)});
+  }
+
+  function loadData(){
+    if(!cfg.url){ toast("Setup tab me Google Apps Script URL daalein"); return; }
+    toast("Loading live data...");
+    fetch(cfg.url + "?action=admin_dashboard").then(function(r){ return r.json(); }).then(function(d){
+      $("kInstalls").textContent = d.installs || 0;
+      allStudents = d.students || [];
+      $("kStudents").textContent = allStudents.length;
+      renderStudents();
+
+      var subs = d.subscriptions || [], rev = 0, sh = "";
+      for(var i=0;i<subs.length;i++){
+        var s = subs[i], st = String(s.status||"PENDING").toUpperCase();
+        if(st==="APPROVED") rev += Number(s.amount||0);
+        var bCls = st==="APPROVED" ? "ok" : (st==="REJECTED" ? "rej" : "pend");
+        sh += "<tr><td><b>"+esc(s.name)+"</b><br><small>"+esc(s.school)+"</small></td>"+
+              "<td>"+esc(s.phone)+"<br><small>"+esc(s.email)+"</small></td>"+
+              "<td>"+esc(s.plan)+"<br><b>&#8377;"+esc(s.amount)+"</b></td>"+
+              "<td><code>"+esc(s.utr)+"</code></td>"+
+              "<td><span class='badge "+bCls+"'>"+esc(st)+"</span></td>"+
+              "<td><button class='btn ok' data-act='APPROVED' data-r='"+s.row+"'>Approve</button> <button class='btn bad' data-act='REJECTED' data-r='"+s.row+"'>Reject</button></td></tr>";
+      }
+      $("kRevenue").textContent = "₹" + rev;
+      $("tbSubs").innerHTML = sh || "<tr><td colspan='6'>No payments yet.</td></tr>";
+      var sbs = $("tbSubs").querySelectorAll("button");
+      for(var j=0;j<sbs.length;j++){
+        sbs[j].addEventListener("click", function(){
+          var row = +this.getAttribute("data-r"), st = this.getAttribute("data-act");
+          postAction({action:"set_sub_status", row:row, status:st}).then(function(){ toast("Updated to "+st); setTimeout(loadData, 1000); });
+        });
+      }
+
+      var qs = d.questions || [], qh = "";
+      $("kQuestions").textContent = qs.length;
+      for(var k=0;k<qs.length;k++){
+        var q = qs[k];
+        qh += "<tr><td>"+esc(q.tag)+"</td><td>"+esc(q.q)+"</td><td><b>"+esc(q.ans)+"</b></td><td><button class='btn bad' data-qr='"+q.row+"'>Delete</button></td></tr>";
+      }
+      $("tbQs").innerHTML = qh || "<tr><td colspan='4'>No live questions added yet.</td></tr>";
+      var qbs = $("tbQs").querySelectorAll("button");
+      for(var m=0;m<qbs.length;m++){
+        qbs[m].addEventListener("click", function(){
+          postAction({action:"delete_question", row:+this.getAttribute("data-qr")}).then(function(){ toast("Deleted!"); setTimeout(loadData, 1000); });
+        });
+      }
+    }).catch(function(){ toast("Data load nahi hua—Script URL check karein."); });
+  }
+  $("refreshBtn").addEventListener("click", loadData);
+
+  $("addQBtn").addEventListener("click", function(){
+    var q = ($("qText").value||"").trim(), a = ($("qA").value||"").trim(), b = ($("qB").value||"").trim(), c = ($("qC").value||"").trim(), d = ($("qD").value||"").trim(), ans = ($("qAns").value||"").trim();
+    if(!q || !a || !b || !ans){ toast("Question, options aur Answer zaroori hain!"); return; }
+    postAction({
+      action:"add_question", subj:$("qSubj").value, sec:$("qSec").value,
+      tag:($("qTag").value||"").trim()||"Live Update", q:q, a:a, b:b, c:c||"None", d:d||"All", ans:ans, exp:($("qExp").value||"").trim()
+    }).then(function(){
+      toast("Question Published to App!");
+      $("qText").value=""; $("qA").value=""; $("qB").value=""; $("qC").value=""; $("qD").value=""; $("qAns").value=""; $("qExp").value="";
+      setTimeout(loadData, 1000);
+    });
+  });
+})();
+</script>
+</body>
+</html>

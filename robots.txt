@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kumarmohit46917-byte.github.io/Digication/sitemap.xml
