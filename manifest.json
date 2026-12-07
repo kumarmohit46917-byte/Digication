@@ -1,23 +1,22 @@
 {
-  "id": "./",
-  "name": "DIGICATION Admin",
-  "short_name": "DIGI Admin",
-  "description": "DIGICATION Owner Control Panel \u2014 Multi-App Hub, Payments, Locks & CMS",
+  "name": "DIGICATION",
+  "short_name": "DIGICATION",
+  "description": "Bihar Board Class 12 Hindi Digant + English Rainbow Practice App",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#0f172a",
-  "theme_color": "#1e1b4b",
+  "orientation": "portrait",
+  "background_color": "#eef1f7",
+  "theme_color": "#4338ca",
   "icons": [
     {
-      "src": "./admin-icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./admin-icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
