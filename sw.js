@@ -1,5 +1,5 @@
-const CACHE_NAME = 'bseb-12-master-v9';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'bseb-12-master-v11';
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './admin.html', './admin-manifest.json', './admin-icon-192.png', './admin-icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
   self.skipWaiting();

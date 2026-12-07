@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="admin-manifest.json">
+<link rel="icon" type="image/png" href="admin-icon-192.png">
+<link rel="apple-touch-icon" href="admin-icon-192.png">
+<meta name="theme-color" content="#1e1b4b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DIGI Admin">
 <title>DIGICATION Admin — Owner Control Panel</title>
 <style>
   :root{--bg:#f1f5f9;--card:#ffffff;--ink:#0f172a;--ink2:#475569;--line:#e2e8f0;--accent:#4338ca;--accentSoft:#eef2ff;--good:#15803d;--goodBg:#dcfce7;--bad:#b91c1c;--badBg:#fee2e2;--warn:#b45309;--warnBg:#fef3c7}
@@ -65,7 +72,7 @@
     <h1>&#128081; DIGICATION Owner Admin</h1>
     <small>Students, Installs, Payments &amp; Live Question Updates</small>
   </div>
-  <button class="btn" id="refreshBtn" style="background:rgba(255,255,255,.18);color:#fff">&#128260; Refresh</button>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="appSel" style="padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(15,23,42,.55);color:#fff;font-weight:700;font-size:12.5px"><option value="DIGICATION-12">DIGICATION Class 12</option></select><button class="btn" id="installAdmBtn" style="display:none;background:#facc15;color:#0f172a">&#128242; Install App</button><button class="btn" id="refreshBtn" style="background:rgba(255,255,255,.18);color:#fff">&#128260; Refresh</button></div>
 </div>
 
 <div class="wrap">
@@ -82,6 +89,7 @@
     <button type="button" data-t="addq">&#10133; Objectives (Add/Edit/Del)</button>
     <button type="button" data-t="cms">&#128218; Content CMS (All Sections)</button>
     <button type="button" data-t="locks">&#128274; Lock Control</button>
+    <button type="button" data-t="apps">&#128640; My Apps (Multi-App)</button>
     <button type="button" data-t="settings">&#9881; Setup URL</button>
   </div>
 
@@ -244,6 +252,30 @@
     <div id="chLockGrid" class="lock-grid"></div>
   </div>
 
+
+  <div class="panel" id="p_apps">
+    <h3 style="margin-top:0">&#128640; Multi-App Master Hub (Naye Apps Jodein &amp; Control Karein)</h3>
+    <p style="font-size:12.5px;color:var(--ink2);margin-top:0">Aage aap jo bhi naya app banayenge (jaise Class 11, Class 10, Physics Master, etc.), use yahan add karein. Ek hi DIGI Admin app se sabhi apps ke Students, Payments, Locks, Price aur Questions control honge!</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px">
+      <div class="fgrp"><label>New App ID (No spaces)</label><input type="text" id="newAppId" placeholder="e.g. DIGICATION-11"></div>
+      <div class="fgrp"><label>App Name</label><input type="text" id="newAppName" placeholder="e.g. DIGICATION Class 11"></div>
+      <div class="fgrp"><label>Live App URL (Optional)</label><input type="url" id="newAppUrl" placeholder="https://..."></div>
+      <div class="fgrp" style="display:flex;align-items:flex-end"><button class="btn pri" id="addAppBtn" style="width:100%">&#10133; Add New App</button></div>
+    </div>
+
+    <h4 style="margin:10px 0 6px">Connected Apps</h4>
+    <div style="overflow-x:auto;margin-bottom:16px">
+      <table>
+        <thead><tr><th>App ID</th><th>Name</th><th>URL</th><th>Action</th></tr></thead>
+        <tbody id="tbApps"></tbody>
+      </table>
+    </div>
+
+    <h4 style="margin:10px 0 6px">&#128279; Naye App ko Connect karne ka Code (Copy &amp; Paste)</h4>
+    <p style="font-size:12px;color:var(--ink2);margin-top:0">Apne kisi bhi naye HTML/PWA app ke &lt;script&gt; me bas ye chhota code paste karein — wo turant is Admin panel se jud jayega:</p>
+    <textarea id="appSdkCode" rows="7" readonly style="width:100%;font-family:monospace;font-size:11.5px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f172a;color:#e2e8f0"></textarea>
+  </div>
+
   <div class="panel" id="p_settings">
     <h3 style="margin-top:0">Google Apps Script Setup</h3>
     <div class="fgrp"><label>Google Apps Script Web App URL</label><input type="url" id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
@@ -293,6 +325,8 @@
     loadData();
   });
 
+  var activeApp = localStorage.getItem("dig_active_app") || "DIGICATION-12";
+  var appsList = [{id:"DIGICATION-12", name:"DIGICATION Class 12", url:"https://kumarmohit46917-byte.github.io/Digication/"}];
   var allStudents = [];
   function renderStudents(){
     var q = ($("stuSearch").value||"").toLowerCase().trim();
@@ -308,6 +342,7 @@
   $("stuSearch").addEventListener("input", renderStudents);
 
   function postAction(payload){
+    if(!payload.app) payload.app = activeApp;
     if(!cfg.url){ toast("Pehle Setup tab me Script URL daalein!"); return Promise.resolve(); }
     return fetch(cfg.url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(payload)});
   }
@@ -428,10 +463,71 @@
     });
   });
 
+
+  function renderAppsUi(){
+    var sel = $("appSel"), cur = activeApp, oh = "";
+    for(var i=0;i<appsList.length;i++){
+      var a = appsList[i];
+      oh += "<option value='"+esc(a.id)+"'"+(a.id===cur?" selected":"")+">"+esc(a.name)+" ("+esc(a.id)+")</option>";
+    }
+    sel.innerHTML = oh;
+    var th = "";
+    for(var j=0;j<appsList.length;j++){
+      var ap = appsList[j];
+      th += "<tr><td><code>"+esc(ap.id)+"</code></td><td><b>"+esc(ap.name)+"</b></td><td>"+(ap.url?"<a href='"+esc(ap.url)+"' target='_blank'>Open</a>":"—")+"</td>"+
+            "<td><button class='btn pri' style='padding:5px 10px;font-size:11.5px' data-sw='"+esc(ap.id)+"'>Control</button>"+
+            (ap.id!=="DIGICATION-12"?" <button class='btn bad' data-da='"+j+"'>Remove</button>":"")+"</td></tr>";
+    }
+    $("tbApps").innerHTML = th;
+    var sws = $("tbApps").querySelectorAll("[data-sw]");
+    for(var k=0;k<sws.length;k++){
+      sws[k].addEventListener("click", function(){
+        activeApp = this.getAttribute("data-sw");
+        localStorage.setItem("dig_active_app", activeApp);
+        renderAppsUi(); loadData();
+      });
+    }
+    var das = $("tbApps").querySelectorAll("[data-da]");
+    for(var m=0;m<das.length;m++){
+      das[m].addEventListener("click", function(){
+        appsList.splice(+this.getAttribute("data-da"), 1);
+        postAction({action:"save_apps", apps:appsList}).then(function(){ toast("App Removed!"); renderAppsUi(); });
+      });
+    }
+    $("appSdkCode").value =
+      '<script>\n' +
+      'const DIGI_ADMIN = { url: "' + (cfg.url||"") + '", app: "' + activeApp + '" };\n' +
+      '// 1. Log Install: fetch(DIGI_ADMIN.url, {method:"POST", mode:"no-cors", body:JSON.stringify({action:"log_install", app:DIGI_ADMIN.app, platform:navigator.platform})});\n' +
+      '// 2. Fetch Locks & Price: fetch(DIGI_ADMIN.url + "?action=get_locks&app=" + encodeURIComponent(DIGI_ADMIN.app)).then(r=>r.json()).then(console.log);\n' +
+      '// 3. Check PRO: fetch(DIGI_ADMIN.url + "?action=check_pro&app=" + encodeURIComponent(DIGI_ADMIN.app) + "&phone=MOBILE").then(r=>r.json()).then(console.log);\n' +
+      '<\/script>';
+  }
+  $("appSel").addEventListener("change", function(){
+    activeApp = this.value;
+    localStorage.setItem("dig_active_app", activeApp);
+    renderAppsUi(); loadData();
+  });
+  $("addAppBtn").addEventListener("click", function(){
+    var id = ($("newAppId").value||"").trim().replace(/\s+/g,"-").toUpperCase();
+    var nm = ($("newAppName").value||"").trim();
+    var ur = ($("newAppUrl").value||"").trim();
+    if(!id || !nm){ toast("App ID aur App Name daalein!"); return; }
+    if(appsList.some(function(x){return x.id===id;})){ toast("Ye App ID pehle se hai!"); return; }
+    appsList.push({id:id, name:nm, url:ur});
+    postAction({action:"save_apps", apps:appsList}).then(function(){
+      toast("🚀 " + nm + " Connected!");
+      $("newAppId").value=""; $("newAppName").value=""; $("newAppUrl").value="";
+      activeApp = id; localStorage.setItem("dig_active_app", activeApp);
+      renderAppsUi(); loadData();
+    });
+  });
+  renderAppsUi();
+
   function loadData(){
     if(!cfg.url){ toast("Setup tab me Google Apps Script URL daalein"); return; }
     toast("Loading live data...");
-    fetch(cfg.url + "?action=admin_dashboard").then(function(r){ return r.json(); }).then(function(d){
+    fetch(cfg.url + "?action=admin_dashboard&app=" + encodeURIComponent(activeApp)).then(function(r){ return r.json(); }).then(function(d){
+      if(Array.isArray(d.apps) && d.apps.length){ appsList = d.apps; renderAppsUi(); }
       $("kInstalls").textContent = d.installs || 0;
       allStudents = d.students || [];
       $("kStudents").textContent = allStudents.length;
@@ -648,6 +744,20 @@
       renderCmsForm(); setTimeout(loadData, 1000);
     });
   });
+
+  if("serviceWorker" in navigator){ navigator.serviceWorker.register("./sw.js").catch(function(){}); }
+  var defPrompt = null;
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); defPrompt = e;
+    var ib = $("installAdmBtn"); if(ib) ib.style.display = "inline-block";
+  });
+  if($("installAdmBtn")){
+    $("installAdmBtn").addEventListener("click", function(){
+      if(defPrompt){ defPrompt.prompt(); defPrompt.userChoice.then(function(){ defPrompt=null; $("installAdmBtn").style.display="none"; }); }
+      else toast("Browser menu (⋮) -> Install DIGICATION Admin par click karein!");
+    });
+  }
+
 })();
 </script>
 </body>

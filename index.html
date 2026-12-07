@@ -3372,7 +3372,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       return;
     }
     showSubMsg("info", "Checking status from Google Sheet...");
-    var url = cfg.scriptUrl + "?action=check_pro&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||"");
+    var url = cfg.scriptUrl + "?action=check_pro&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||"");
     fetch(url).then(function(r){ return r.json(); }).then(function(d){
       if(d && d.pro){
         saveP("pro_state", {active:true, plan:d.plan||selPlan, at:Date.now()});
@@ -4341,7 +4341,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     mergeRemoteQuestions(cachedRemote);
     var cfgLive = getCfg();
     if(cfgLive.scriptUrl){
-      fetch(cfgLive.scriptUrl + "?action=get_questions").then(function(r){ return r.json(); }).then(function(d){
+      fetch(cfgLive.scriptUrl + "?action=get_questions&app=DIGICATION-12").then(function(r){ return r.json(); }).then(function(d){
         if(d && Array.isArray(d.questions)){
           saveP("remote_qs", d.questions);
           mergeRemoteQuestions(d.questions);
@@ -4443,7 +4443,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     applyCmsData(loadJ("remote_cms", []));
     var cfgCms = getCfg();
     if(cfgCms.scriptUrl){
-      fetch(cfgCms.scriptUrl + "?action=get_cms").then(function(r){ return r.json(); }).then(function(d){
+      fetch(cfgCms.scriptUrl + "?action=get_cms&app=DIGICATION-12").then(function(r){ return r.json(); }).then(function(d){
         if(d && Array.isArray(d.cms)){
           saveP("remote_cms", d.cms);
           applyCmsData(d.cms);
@@ -4456,7 +4456,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
   try{
     var cfgAuto = getCfg();
     if(cfgAuto.scriptUrl){
-      fetch(cfgAuto.scriptUrl + "?action=get_locks")
+      fetch(cfgAuto.scriptUrl + "?action=get_locks&app=DIGICATION-12")
         .then(function(r){ return r.json(); })
         .then(function(d){
           if(d && d.locks){
@@ -4471,7 +4471,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
           }
         }).catch(function(){});
       if(!isPro() && prof && (prof.phone || prof.email)){
-        fetch(cfgAuto.scriptUrl + "?action=check_pro&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||""))
+        fetch(cfgAuto.scriptUrl + "?action=check_pro&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||""))
           .then(function(r){ return r.json(); })
           .then(function(d){
             if(d && d.pro){
