@@ -1,7 +1,5 @@
 // DIGICATION — Complete Free Backend (Google Sheets + Apps Script)
-// 1. Google Sheets me nayi Sheet banayein -> Extensions -> Apps Script
-// 2. Ye poora code paste karein -> Deploy -> New deployment -> Web app
-//    Execute as: Me | Who has access: Anyone -> Deploy -> Web App URL copy karein.
+// Paste in Apps Script -> Deploy -> Manage deployments -> Edit -> New version -> Deploy.
 
 function getOrMakeSheet(ss, name, headers) {
   var sh = ss.getSheetByName(name);
@@ -10,6 +8,66 @@ function getOrMakeSheet(ss, name, headers) {
     sh.appendRow(headers);
   }
   return sh;
+}
+
+function getSettingJson(ss, key) {
+  var setSh = ss.getSheetByName("Settings");
+  if (setSh) {
+    var rows = setSh.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === key) {
+        try { return JSON.parse(String(rows[i][1] || "{}")); } catch (err) {}
+      }
+    }
+  }
+  return null;
+}
+function saveSettingJson(ss, key, obj, now) {
+  var setSh = getOrMakeSheet(ss, "Settings", ["Key", "Value", "UpdatedAt"]);
+  var rows = setSh.getDataRange().getValues();
+  var found = -1;
+  for (var si = 1; si < rows.length; si++) {
+    if (String(rows[si][0]) === key) { found = si + 1; break; }
+  }
+  var valStr = JSON.stringify(obj || {});
+  if (found > 0) {
+    setSh.getRange(found, 2).setValue(valStr);
+    setSh.getRange(found, 3).setValue(now);
+  } else {
+    setSh.appendRow([key, valStr, now]);
+  }
+}
+function getLocksCfg(ss) {
+  var setSh = ss.getSheetByName("Settings");
+  if (setSh) {
+    var rows = setSh.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === "locks_cfg") {
+        try { return JSON.parse(String(rows[i][1] || "{}")); } catch (err) {}
+      }
+    }
+  }
+  return null;
+}
+
+function getCmsList(ss) {
+  var csh = ss.getSheetByName("CMS");
+  var out = [];
+  if (csh) {
+    var rows = csh.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      var p = {};
+      try { p = JSON.parse(String(rows[i][4] || "{}")); } catch (err) {}
+      out.push({
+        row: i + 1,
+        id: String(rows[i][0] || ""),
+        type: String(rows[i][2] || ""),
+        targetKey: String(rows[i][3] || ""),
+        payload: p
+      });
+    }
+  }
+  return out;
 }
 
 function doPost(e) {
@@ -30,6 +88,13 @@ function doPost(e) {
     var sub = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status"]);
     sub.appendRow([now, data.name || "", data.phone || "", data.email || "", data.school || "", data.plan || "", data.amount || "", data.utr || "", "PENDING"]);
   }
+  else if (act === "grant_free_pro") {
+    var subF = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status"]);
+    subF.appendRow([now, data.name || "Friend VIP", data.phone || "", data.email || "", "Owner VIP", data.plan || "Friend Free PRO", 0, "FREE-OWNER", "APPROVED"]);
+  }
+  else if (act === "save_pricing") {
+    saveSettingJson(ss, "pricing_cfg", data.pricing || {}, now);
+  }
   else if (act === "set_sub_status") {
     var sub2 = ss.getSheetByName("Subscriptions");
     var rowIdx = Number(data.row || 0);
@@ -38,15 +103,60 @@ function doPost(e) {
     }
   }
   else if (act === "add_question") {
-    var qsh = getOrMakeSheet(ss, "Questions", ["ID", "Timestamp", "Subject", "Section", "ChapterTag", "Question", "OptionA", "OptionB", "OptionC", "OptionD", "Answer", "Explanation"]);
+    var qsh = getOrMakeSheet(ss, "Questions", ["ID", "Timestamp", "Subject", "Section", "ChapterTag", "Question", "OptionA", "OptionB", "OptionC", "OptionD", "Answer", "Explanation", "ChapterId"]);
     var qid = "live_" + now.getTime();
-    qsh.appendRow([qid, now, data.subj || "en", data.sec || "en_prose", data.tag || "Live Update", data.q || "", data.a || "", data.b || "", data.c || "", data.d || "", data.ans || "", data.exp || ""]);
+    qsh.appendRow([qid, now, data.subj || "en", data.sec || "en_prose", data.tag || "Live Update", data.q || "", data.a || "", data.b || "", data.c || "", data.d || "", data.ans || "", data.exp || "", data.chId || ""]);
+  }
+  else if (act === "update_question") {
+    var qshU = ss.getSheetByName("Questions");
+    var rU = Number(data.row || 0);
+    if (qshU && rU >= 2 && rU <= qshU.getLastRow()) {
+      qshU.getRange(rU, 3, 1, 11).setValues([[
+        data.subj || "en", data.sec || "en_prose", data.tag || "Live Update",
+        data.q || "", data.a || "", data.b || "", data.c || "", data.d || "",
+        data.ans || "", data.exp || "", data.chId || ""
+      ]]);
+    }
   }
   else if (act === "delete_question") {
     var qsh2 = ss.getSheetByName("Questions");
     var r2 = Number(data.row || 0);
     if (qsh2 && r2 >= 2 && r2 <= qsh2.getLastRow()) {
       qsh2.deleteRow(r2);
+    }
+  }
+  else if (act === "add_cms") {
+    var csh = getOrMakeSheet(ss, "CMS", ["ID", "Timestamp", "Type", "TargetKey", "PayloadJSON"]);
+    var cid = "cms_" + now.getTime();
+    csh.appendRow([cid, now, data.type || "", data.targetKey || "", JSON.stringify(data.payload || {})]);
+  }
+  else if (act === "update_cms") {
+    var cshU = ss.getSheetByName("CMS");
+    var rcU = Number(data.row || 0);
+    if (cshU && rcU >= 2 && rcU <= cshU.getLastRow()) {
+      cshU.getRange(rcU, 3, 1, 3).setValues([[data.type || "", data.targetKey || "", JSON.stringify(data.payload || {})]]);
+    }
+  }
+  else if (act === "delete_cms") {
+    var cshD = ss.getSheetByName("CMS");
+    var rcD = Number(data.row || 0);
+    if (cshD && rcD >= 2 && rcD <= cshD.getLastRow()) {
+      cshD.deleteRow(rcD);
+    }
+  }
+  else if (act === "save_locks") {
+    var setSh = getOrMakeSheet(ss, "Settings", ["Key", "Value", "UpdatedAt"]);
+    var rows = setSh.getDataRange().getValues();
+    var found = -1;
+    for (var si = 1; si < rows.length; si++) {
+      if (String(rows[si][0]) === "locks_cfg") { found = si + 1; break; }
+    }
+    var valStr = JSON.stringify(data.locks || {});
+    if (found > 0) {
+      setSh.getRange(found, 2).setValue(valStr);
+      setSh.getRange(found, 3).setValue(now);
+    } else {
+      setSh.appendRow(["locks_cfg", valStr, now]);
     }
   }
 
@@ -75,6 +185,14 @@ function doGet(e) {
     return ContentService.createTextOutput(JSON.stringify({pro: false})).setMimeType(ContentService.MimeType.JSON);
   }
 
+  if (action === "get_locks") {
+    return ContentService.createTextOutput(JSON.stringify({locks: getLocksCfg(ss), pricing: getSettingJson(ss, "pricing_cfg")})).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "get_cms") {
+    return ContentService.createTextOutput(JSON.stringify({cms: getCmsList(ss)})).setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (action === "get_questions") {
     var qsh = ss.getSheetByName("Questions");
     var out = [];
@@ -90,7 +208,8 @@ function doGet(e) {
           q: String(qrows[j][5] || ""),
           opts: [String(qrows[j][6]), String(qrows[j][7]), String(qrows[j][8]), String(qrows[j][9])],
           ans: String(qrows[j][10] || ""),
-          exp: String(qrows[j][11] || "")
+          exp: String(qrows[j][11] || ""),
+          chId: String(qrows[j][12] || "")
         });
       }
     }
@@ -116,13 +235,20 @@ function doGet(e) {
     var qsRaw = qSh ? qSh.getDataRange().getValues() : [];
     var qs = [];
     for (var m = qsRaw.length - 1; m >= 1; m--) {
-      qs.push({row: m + 1, id: qsRaw[m][0], subj: qsRaw[m][2], sec: qsRaw[m][3], tag: qsRaw[m][4], q: qsRaw[m][5], ans: qsRaw[m][10]});
+      qs.push({
+        row: m + 1, id: qsRaw[m][0], subj: qsRaw[m][2], sec: qsRaw[m][3], tag: qsRaw[m][4],
+        q: qsRaw[m][5], a: qsRaw[m][6], b: qsRaw[m][7], c: qsRaw[m][8], d: qsRaw[m][9],
+        ans: qsRaw[m][10], exp: qsRaw[m][11], chId: qsRaw[m][12] || ""
+      });
     }
     return ContentService.createTextOutput(JSON.stringify({
       installs: installsCount,
       students: students.slice(0, 200),
       subscriptions: subs.slice(0, 200),
-      questions: qs
+      questions: qs,
+      cms: getCmsList(ss).reverse(),
+      locks: getLocksCfg(ss),
+      pricing: getSettingJson(ss, "pricing_cfg")
     })).setMimeType(ContentService.MimeType.JSON);
   }
 
