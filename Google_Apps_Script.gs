@@ -98,18 +98,27 @@ function doPost(e) {
     ins.appendRow([now, appId, data.platform || "", data.ua || ""]);
   }
   else if (act === "submit_utr") {
-    var sub = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App"]);
-    sub.appendRow([now, data.name || "", data.phone || "", data.email || "", data.school || "", data.plan || "", data.amount || "", data.utr || "", "PENDING", appId]);
+    var sub = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId"]);
+    if (!sub.getRange(1, 11).getValue()) sub.getRange(1, 11).setValue("DeviceId");
+    sub.appendRow([now, data.name || "", data.phone || "", data.email || "", data.school || "", data.plan || "", data.amount || "", data.utr || "", "PENDING", appId, data.deviceId || ""]);
   }
   else if (act === "grant_free_pro") {
-    var subF = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App"]);
-    subF.appendRow([now, data.name || "Friend VIP", data.phone || "", data.email || "", "Owner VIP", data.plan || "Friend Free PRO", 0, "FREE-OWNER", "APPROVED", appId]);
+    var subF = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId"]);
+    if (!subF.getRange(1, 11).getValue()) subF.getRange(1, 11).setValue("DeviceId");
+    subF.appendRow([now, data.name || "Friend VIP", data.phone || "", data.email || "", "Owner VIP", data.plan || "Friend Free PRO", 0, "FREE-OWNER", "APPROVED", appId, ""]);
   }
   else if (act === "set_sub_status") {
     var sub2 = ss.getSheetByName("Subscriptions");
     var rowIdx = Number(data.row || 0);
     if (sub2 && rowIdx >= 2 && rowIdx <= sub2.getLastRow()) {
       sub2.getRange(rowIdx, 9).setValue(data.status || "APPROVED");
+    }
+  }
+  else if (act === "reset_sub_device") {
+    var subR = ss.getSheetByName("Subscriptions");
+    var rowR = Number(data.row || 0);
+    if (subR && rowR >= 2 && rowR <= subR.getLastRow()) {
+      subR.getRange(rowR, 11).setValue("");
     }
   }
   else if (act === "add_question") {
@@ -175,7 +184,9 @@ function doGet(e) {
   if (action === "check_pro") {
     var phone = (e.parameter.phone || "").trim();
     var email = (e.parameter.email || "").trim().toLowerCase();
+    var devId = (e.parameter.deviceId || "").trim();
     var sub = ss.getSheetByName("Subscriptions");
+    var foundRejected = false;
     if (sub) {
       var rows = sub.getDataRange().getValues();
       for (var i = 1; i < rows.length; i++) {
@@ -184,12 +195,24 @@ function doGet(e) {
         var rStatus = String(rows[i][8] || "").trim().toUpperCase();
         var rApp = String(rows[i][9] || "DIGICATION-12").trim();
         var appMatch = (rApp === "ALL" || rApp === appId || (!rows[i][9] && appId === "DIGICATION-12"));
-        if (rStatus === "APPROVED" && appMatch && ((phone && rPhone === phone) || (email && rEmail === email))) {
+        var userMatch = ((phone && rPhone === phone) || (email && rEmail === email));
+        if (!appMatch || !userMatch) continue;
+        if (rStatus === "REJECTED") { foundRejected = true; continue; }
+        if (rStatus === "APPROVED") {
+          var boundDev = String(rows[i][10] || "").trim();
+          if (!boundDev && devId) {
+            if (!sub.getRange(1, 11).getValue()) sub.getRange(1, 11).setValue("DeviceId");
+            sub.getRange(i + 1, 11).setValue(devId);
+            return ContentService.createTextOutput(JSON.stringify({pro: true, plan: rows[i][5] || "PRO", bound: true})).setMimeType(ContentService.MimeType.JSON);
+          }
+          if (boundDev && devId && boundDev !== devId) {
+            return ContentService.createTextOutput(JSON.stringify({pro: false, blocked: true, reason: "device_mismatch"})).setMimeType(ContentService.MimeType.JSON);
+          }
           return ContentService.createTextOutput(JSON.stringify({pro: true, plan: rows[i][5] || "PRO"})).setMimeType(ContentService.MimeType.JSON);
         }
       }
     }
-    return ContentService.createTextOutput(JSON.stringify({pro: false})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({pro: false, revoked: foundRejected})).setMimeType(ContentService.MimeType.JSON);
   }
 
   if (action === "get_locks") {
@@ -257,7 +280,7 @@ function doGet(e) {
       subs.push({
         row: k + 1,
         time: subsRaw[k][0], name: subsRaw[k][1], phone: subsRaw[k][2], email: subsRaw[k][3],
-        school: subsRaw[k][4], plan: subsRaw[k][5], amount: subsRaw[k][6], utr: subsRaw[k][7], status: subsRaw[k][8], app: subApp
+        school: subsRaw[k][4], plan: subsRaw[k][5], amount: subsRaw[k][6], utr: subsRaw[k][7], status: subsRaw[k][8], app: subApp, deviceId: String(subsRaw[k][10] || "")
       });
     }
 

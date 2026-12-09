@@ -243,6 +243,7 @@
       <label><input type="checkbox" id="lkSummaries" checked> Lock Summaries (ch 3+)</label>
       <label><input type="checkbox" id="lkLongQa" checked> Lock Long Q&amp;A (ch 3+)</label>
       <label><input type="checkbox" id="lkPdf" checked> Lock PDF Notes (ch 3+)</label>
+      <label><input type="checkbox" id="lkGrmNotes" checked> Lock Grammar Notes</label>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
       <button class="btn pri" id="saveLocksBtn">&#128190; Save Locks to Live App</button>
@@ -250,6 +251,8 @@
     </div>
     <h4 style="margin:14px 0 6px">Individual Chapter Lock/Unlock (Click karke badlein)</h4>
     <div id="chLockGrid" class="lock-grid"></div>
+    <h4 style="margin:14px 0 6px">Individual Grammar Topic Lock/Unlock (Hindi &amp; English)</h4>
+    <div id="grmLockGrid" class="lock-grid"></div>
   </div>
 
 
@@ -351,7 +354,7 @@
   var DEFAULT_LOCKS = {
     freeHiGadya:2, freeHiPadya:2, freeEnProse:2, freeEnPoetry:2,
     freeFlashcards:2, freeHiGrm:2, freeEnGrm:2,
-    lockSummaries:true, lockTable:true, lockExam:true, lockLongQa:true, lockPdf:true,
+    lockSummaries:true, lockTable:true, lockExam:true, lockLongQa:true, lockPdf:true, lockGrmNotes:true,
     lockChapters:{}
   };
   var lockCfg = JSON.parse(JSON.stringify(DEFAULT_LOCKS));
@@ -370,11 +373,49 @@
     ["epo:4","En Poetry 5: An Epitaph"],["epo:5","En Poetry 6: The Soldier"],["epo:6","En Poetry 7: Macavity"],["epo:7","En Poetry 8: Fire-Hymn"],
     ["epo:8","En Poetry 9: Snake"],["epo:9","En Poetry 10: My Grandmother's House"]
   ];
+
+  var ALL_GRM_META = [
+    ["hgrm:0","Hi Grm 1: वर्ण एवं वर्ण-विचार"],["hgrm:1","Hi Grm 2: शब्द भेद"],["hgrm:2","Hi Grm 3: संज्ञा"],
+    ["hgrm:3","Hi Grm 4: सर्वनाम"],["hgrm:4","Hi Grm 5: क्रिया"],["hgrm:5","Hi Grm 6: विशेषण"],
+    ["hgrm:6","Hi Grm 7: लिंग"],["hgrm:7","Hi Grm 8: वचन"],["hgrm:8","Hi Grm 9: कारक"],
+    ["hgrm:9","Hi Grm 10: उपसर्ग"],["hgrm:10","Hi Grm 11: प्रत्यय"],["hgrm:11","Hi Grm 12: संधि"],
+    ["hgrm:12","Hi Grm 13: समास"],["hgrm:13","Hi Grm 14: पर्यायवाची"],["hgrm:14","Hi Grm 15: विलोम शब्द"],
+    ["hgrm:15","Hi Grm 16: अनेक शब्दों के 1 शब्द"],["hgrm:16","Hi Grm 17: मुहावरे"],["hgrm:17","Hi Grm 18: लोकोक्तियाँ"],
+    ["hgrm:18","Hi Grm 19: शब्द/वाक्य शुद्धि"],
+    ["hgrm:19","Hi Grm 20: पदबंध (Phrase)"],["hgrm:20","Hi Grm 21: वाच्य, रस व अलंकार"],["hgrm:21","Hi Grm 22: पत्र, निबंध व संक्षेपण"],
+    ["egrm:0","En Grm 1: Time & Tense"],
+    ["egrm:1","En Grm 2: Active & Passive Voice"],
+    ["egrm:2","En Grm 3: Articles"],
+    ["egrm:3","En Grm 4: Modal Auxiliary Verbs"],
+    ["egrm:4","En Grm 5: Narration"],
+    ["egrm:5","En Grm 6: Prepositions & Phrasal Verbs"],
+    ["egrm:6","En Grm 7: Subject-Verb Agreement"],
+    ["egrm:7","En Grm 8: Spelling Test"],
+    ["egrm:8","En Grm 9: Synonyms"],
+    ["egrm:9","En Grm 10: Antonyms"],
+    ["egrm:10","En Grm 11: Idioms & One-Word Substitution"],
+    ["egrm:11","En Grm 12: Pronouns & Question Tags"],
+    ["egrm:12","En Grm 13: Combination & Transformation"],
+    ["egrm:13","En Grm 14: Adjectives & Degrees"],
+    ["egrm:14","En Grm 15: Conjunctions & Conditionals"],
+    ["egrm:15","En Grm 16: Non-Finite Verbs"],
+    ["egrm:16","En Grm 17: Adverbs"],
+    ["egrm:17","En Grm 18: Error Correction"],
+    ["egrm:18","En Grm 19: Nouns, Number & Gender"],
+    ["egrm:19","En Grm 20: Determiners & Quantifiers"],
+    ["egrm:20","En Grm 21: Translation (Hindi to English)"],
+    ["egrm:21","En Grm 22: Letter & Application Writing"],
+    ["egrm:22","En Grm 23: Essay Writing"],
+    ["egrm:23","En Grm 24: Unseen Passage & Precis"]
+  ];
+
   function isChLockedByDefault(key){
     var parts = key.split(":"); var sec = parts[0], idx = Number(parts[1]);
     if(sec==="hi"){ return idx < 16 ? idx >= lockCfg.freeHiGadya : (idx - 16) >= lockCfg.freeHiPadya; }
     if(sec==="ep") return idx >= lockCfg.freeEnProse;
     if(sec==="epo") return idx >= lockCfg.freeEnPoetry;
+    if(sec==="hgrm") return idx >= lockCfg.freeHiGrm;
+    if(sec==="egrm") return idx >= lockCfg.freeEnGrm;
     return true;
   }
   function renderLockUi(){
@@ -390,6 +431,7 @@
     $("lkSummaries").checked = !!lockCfg.lockSummaries;
     $("lkLongQa").checked = !!lockCfg.lockLongQa;
     $("lkPdf").checked = !!lockCfg.lockPdf;
+    $("lkGrmNotes").checked = (lockCfg.lockGrmNotes !== false);
     var gh = "", ov = lockCfg.lockChapters || {};
     for(var i=0;i<ALL_CH_META.length;i++){
       var k = ALL_CH_META[i][0], nm = ALL_CH_META[i][1];
@@ -400,6 +442,23 @@
     var btns = $("chLockGrid").querySelectorAll("button");
     for(var j=0;j<btns.length;j++){
       btns[j].addEventListener("click", function(){
+        var k = this.getAttribute("data-lk");
+        if(!lockCfg.lockChapters) lockCfg.lockChapters = {};
+        var cur = (typeof lockCfg.lockChapters[k] === "boolean") ? lockCfg.lockChapters[k] : isChLockedByDefault(k);
+        lockCfg.lockChapters[k] = !cur;
+        renderLockUi();
+      });
+    }
+    var ggh = "";
+    for(var gi=0;gi<ALL_GRM_META.length;gi++){
+      var gk = ALL_GRM_META[gi][0], gnm = ALL_GRM_META[gi][1];
+      var glocked = (typeof ov[gk] === "boolean") ? ov[gk] : isChLockedByDefault(gk);
+      ggh += "<button type='button' class='lock-pill "+(glocked?"locked":"free")+"' data-lk='"+gk+"'><span>"+esc(gnm)+"</span><span>"+(glocked?"🔒":"🔓")+"</span></button>";
+    }
+    $("grmLockGrid").innerHTML = ggh;
+    var gbtns = $("grmLockGrid").querySelectorAll("button");
+    for(var gj=0;gj<gbtns.length;gj++){
+      gbtns[gj].addEventListener("click", function(){
         var k = this.getAttribute("data-lk");
         if(!lockCfg.lockChapters) lockCfg.lockChapters = {};
         var cur = (typeof lockCfg.lockChapters[k] === "boolean") ? lockCfg.lockChapters[k] : isChLockedByDefault(k);
@@ -421,8 +480,9 @@
     lockCfg.lockSummaries = $("lkSummaries").checked;
     lockCfg.lockLongQa = $("lkLongQa").checked;
     lockCfg.lockPdf = $("lkPdf").checked;
+    lockCfg.lockGrmNotes = $("lkGrmNotes").checked;
   }
-  ["lkHiGadya","lkHiPadya","lkEnProse","lkEnPoetry"].forEach(function(id){
+  ["lkHiGadya","lkHiPadya","lkEnProse","lkEnPoetry","lkHiGrm","lkEnGrm"].forEach(function(id){
     $(id).addEventListener("change", function(){ syncLockInputs(); renderLockUi(); });
   });
   $("saveLocksBtn").addEventListener("click", function(){
@@ -542,16 +602,23 @@
               "<td>"+esc(s.phone)+"<br><small>"+esc(s.email)+"</small></td>"+
               "<td>"+esc(s.plan)+"<br><b>&#8377;"+esc(s.amount)+"</b></td>"+
               "<td><code>"+esc(s.utr)+"</code></td>"+
-              "<td><span class='badge "+bCls+"'>"+esc(st)+"</span></td>"+
-              "<td><button class='btn ok' data-act='APPROVED' data-r='"+s.row+"'>Approve</button> <button class='btn bad' data-act='REJECTED' data-r='"+s.row+"'>Reject</button></td></tr>";
+              "<td><span class='badge "+bCls+"'>"+esc(st)+"</span>"+(s.deviceId?"<br><small style='color:#059669'>📱 "+esc(s.deviceId.slice(0,10))+"…</small>":"<br><small style='color:#94a3b8'>🔓 Unbound</small>")+"</td>"+
+              "<td><button class='btn ok' data-act='APPROVED' data-r='"+s.row+"'>Approve</button> <button class='btn bad' data-act='REJECTED' data-r='"+s.row+"'>Reject</button>"+(s.deviceId?" <button class='btn' style='background:#f59e0b;color:#fff' data-reset-dev='"+s.row+"'>Reset Device</button>":"")+"</td></tr>";
       }
       $("kRevenue").textContent = "₹" + rev;
       $("tbSubs").innerHTML = sh || "<tr><td colspan='6'>No payments yet.</td></tr>";
-      var sbs = $("tbSubs").querySelectorAll("button");
+      var sbs = $("tbSubs").querySelectorAll("button[data-act]");
       for(var j=0;j<sbs.length;j++){
         sbs[j].addEventListener("click", function(){
           var row = +this.getAttribute("data-r"), st = this.getAttribute("data-act");
           postAction({action:"set_sub_status", row:row, status:st}).then(function(){ toast("Updated to "+st); setTimeout(loadData, 1000); });
+        });
+      }
+      var rbs = $("tbSubs").querySelectorAll("button[data-reset-dev]");
+      for(var rj=0;rj<rbs.length;rj++){
+        rbs[rj].addEventListener("click", function(){
+          var row = +this.getAttribute("data-reset-dev");
+          postAction({action:"reset_sub_device", row:row}).then(function(){ toast("Device unbound! Student ab naye device par verify kar sakta hai."); setTimeout(loadData, 1000); });
         });
       }
 
