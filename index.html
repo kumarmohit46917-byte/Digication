@@ -511,6 +511,25 @@ body.kb-mode button:focus, body.kb-mode .fcard:focus {
 .kb-key{font-family:monospace;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--card);border:1px solid var(--line);color:var(--accent)}
 </style>
 
+<style id="digAntiRecCss">
+@media print { body { display: none !important; } }
+body.dig-rec-blur > *:not(#digPrivacyShield) { filter: blur(20px) !important; user-select: none !important; }
+#digPrivacyShield {
+  display:none; position:fixed; inset:0; z-index:999999;
+  background:rgba(15,23,42,0.96); color:#fff;
+  flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; padding:24px; font-family:system-ui,sans-serif;
+}
+#digPrivacyShield.on { display:flex; }
+#digWatermark {
+  position:fixed; inset:0; z-index:99998; pointer-events:none; overflow:hidden;
+  opacity:0.065; display:grid; grid-template-columns:repeat(2,1fr); gap:48px;
+  align-content:space-around; justify-items:center; transform:rotate(-24deg) scale(1.25);
+  font-size:13px; font-weight:900; color:#4f46e5; user-select:none;
+}
+.up-scroll, .qbody, .gdoc-sheet, .aov, .lov, .grov, .nov { -webkit-user-select:none; user-select:none; }
+input, textarea { -webkit-user-select:text; user-select:text; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -2731,7 +2750,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       <div class="up-grid" id="upHomeGrid">
         <button class="up-card good" id="upGoWritersBtn" type="button">
           <div class="up-ic">&#9997;</div>
-          <div><b id="upCWritersT">Writers, Poets &amp; Chapter Quiz</b><span id="upCWritersS">Hindi + English MCQ + जन्म–निधन, विधा</span></div>
+          <div><b id="upCWritersT">Authors Details</b><span id="upCWritersS">केवल लेखक/कवि प्रश्न: नाम, जन्म–निधन, उपनाम, रचनाएँ व तथ्य</span></div>
         </button>
         <button class="up-card" id="upGoSumBtn" type="button">
           <div class="up-ic">&#128220;</div>
@@ -2753,10 +2772,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
           <div class="up-ic">&#128214;</div>
           <div><b id="upCLongT">Long Questions (Chapter-wise)</b><span id="upCLongS">हिंदी लंबे प्रश्न (29) + English Q&amp;A (21)</span></div>
         </button>
-        <button class="up-card" id="upGoTableBtn" type="button">
-          <div class="up-ic">&#128203;</div>
-          <div><b>Writers Master Table (तालिका)</b><span>सभी 50 पाठों के लेखक, विधा, जन्म और निधन एक साथ देखें</span></div>
-        </button>
+
         <button class="up-card warn" id="upGoMistakesBtn" type="button">
           <div class="up-ic">&#128260;</div>
           <div><b>Mistakes Revision (गलत प्रश्न)</b><span id="upMistakesSub">गलत हुए प्रश्नों का दोबारा अभ्यास</span></div>
@@ -3186,6 +3202,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       </div>
       <button class="up-full-btn" id="upSubmitUtrBtn" type="button">&#10003; Submit Payment &amp; Request Unlock</button>
       <button class="up-btn-sec" id="upCheckProBtn" type="button">&#128260; Get 6-Digit Email OTP &amp; Verify PRO</button>
+      <button class="up-btn-sec" id="upHaveOtpBtn" type="button" style="margin-top:6px;background:#eef2ff;color:#3730a3;border-color:#c7d2fe">&#128273; Have Owner / Friend OTP? Enter 6-Digit OTP</button>
       <div id="upOtpBox" style="display:none;margin-top:10px;padding:12px;border-radius:12px;background:var(--accentSoft);border:1.5px solid var(--accent)">
         <div style="font-size:12.5px;font-weight:800;color:var(--accent);margin-bottom:6px" id="upOtpPrompt">&#128231; Registered Email par 6-digit OTP bheja gaya hai:</div>
         <div style="display:flex;gap:8px">
@@ -3636,6 +3653,12 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
         $("upInOtp").value = "";
         $("upInOtp").focus();
         showSubMsg("ok", "6-digit OTP aapke registered email par bhej diya gaya hai! OTP daalkar Verify karein.");
+      } else if(d && d.friend_otp_required){
+        $("upOtpBox").style.display = "block";
+        $("upOtpPrompt").textContent = "🔑 Owner ke Gmail par aaya 6-digit Friend OTP yahan daalein:";
+        $("upInOtp").value = "";
+        $("upInOtp").focus();
+        showSubMsg("info", "Owner ke Gmail par aaya 6-digit Friend OTP daalkar Verify karein.");
       } else if(d && (d.blocked || d.reason==="device_mismatch")){
         saveP("pro_state", {active:false});
         updateProBadge();
@@ -3652,6 +3675,17 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     }).catch(function(){
       showSubMsg("err", "Network error ya Script URL galat hai. Dobara try karein.");
     });
+  });
+  $("upHaveOtpBtn").addEventListener("click", function(){
+    if(!prof || !prof.phone || !prof.email){
+      showSubMsg("err", "Pehle upar Profile me apna Mobile Number aur Email DONO save karein.");
+      return;
+    }
+    $("upOtpBox").style.display = "block";
+    $("upOtpPrompt").textContent = "🔑 Owner se mila 6-digit Friend OTP yahan daalein:";
+    $("upInOtp").value = "";
+    $("upInOtp").focus();
+    showSubMsg("info", "Owner ke Gmail par aaya 6-digit OTP daalkar Verify karein.");
   });
   $("upVerifyOtpBtn").addEventListener("click", function(){
     var otp = ($("upInOtp").value||"").trim();
@@ -3843,8 +3877,8 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       $("upHeroBadge").textContent = "✨ DIGICATION · English Rainbow Part 2";
       $("upHeroTitle").textContent = "English Prose, Poetry, Grammar & Notes";
       $("upAnimTag").textContent = "21 CHAPTERS";
-      $("upCWritersT").textContent = "English Chapter & Writers Quiz (21)";
-      $("upCWritersS").textContent = "168+ Textbook MCQs + Writers, Poets, Genres, DOB & Death";
+      $("upCWritersT").textContent = "Authors Details (English · 21)";
+      $("upCWritersS").textContent = "Only Authors & Poets: Born, Death, Pen Name, Works & Facts";
       $("upCSumT").textContent = "English Chapter Summaries (21)";
       $("upCSumS").textContent = "Prose (11) + Poetry (10) Complete Summary & Key Points";
       $("upCNotesT").textContent = "English PDF Notes (21 Chapters + Sheet)";
@@ -3858,8 +3892,8 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       $("upHeroBadge").textContent = "✨ DIGICATION · हिंदी दिगंत भाग 2";
       $("upHeroTitle").textContent = "हिंदी गद्य, पद्य, प्रतिपूर्ति और व्याकरण";
       $("upAnimTag").textContent = "29 CHAPTERS";
-      $("upCWritersT").textContent = "हिंदी लेखक, कवि, विधा और तिथि (29)";
-      $("upCWritersS").textContent = "145 MCQ + किसी भी पाठ से मनचाहा अभ्यास";
+      $("upCWritersT").textContent = "Authors Details (हिंदी · 29)";
+      $("upCWritersS").textContent = "केवल हिंदी लेखक/कवि: जन्म–निधन, जन्म-स्थान, उपनाम व रचनाएँ";
       $("upCSumT").textContent = "हिंदी पाठ सारांश (29 अध्याय)";
       $("upCSumS").textContent = "गद्य (13) + पद्य (13) + प्रतिपूर्ति (3) का पूरा सारांश";
       $("upCNotesT").textContent = "हिंदी PDF नोट्स (29 अध्याय + तालिका)";
@@ -3874,8 +3908,8 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       $("upHeroBadge").textContent = "✨ DIGICATION · Hindi + English";
       $("upHeroTitle").textContent = "हिंदी दिगंत + English Rainbow अभ्यास";
       $("upAnimTag").textContent = "50 CHAPTERS";
-      $("upCWritersT").textContent = "Writers, Poets & Chapter Quiz";
-      $("upCWritersS").textContent = "किसी भी चैप्टर से मनचाहे प्रश्न + जन्म–निधन, विधा";
+      $("upCWritersT").textContent = "Authors Details";
+      $("upCWritersS").textContent = "केवल लेखक/कवि प्रश्न: नाम, जन्म–निधन, उपनाम, रचनाएँ व तथ्य";
       $("upCSumT").textContent = "Chapter Summary (सारांश · 50)";
       $("upCSumS").textContent = "हिंदी (29) + English (21) सभी पाठों का सारांश";
       $("upCNotesT").textContent = "All Chapter PDF Notes (50+ PDFs)";
@@ -4092,6 +4126,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     ];
     WQS = WQS.concat(arr);
   }
+  WQS = WQS.concat([{"id": "hg01_bp", "chId": "hg01", "sec": "hi_gadya", "subj": "hi", "qt": "birthplace", "tag": "लेखक परिचय · बालकृष्ण भट्ट", "q": "बालकृष्ण भट्ट (‘बातचीत’) का जन्म कहाँ हुआ था?", "ans": "इलाहाबाद (प्रयागराज), उत्तर प्रदेश", "opts": ["इलाहाबाद (प्रयागराज), उत्तर प्रदेश", "जयपुर, राजस्थान", "सिताबदियारा, बिहार", "सिमरिया, बेगूसराय"], "exp": "बालकृष्ण भट्ट का जन्म 23 जून 1844 को इलाहाबाद (उत्तर प्रदेश) में हुआ था।"}, {"id": "hg01_wk", "chId": "hg01", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · बालकृष्ण भट्ट", "q": "‘हिन्दी प्रदीप’ नामक मासिक पत्र का संपादन किसने किया था?", "ans": "बालकृष्ण भट्ट", "opts": ["बालकृष्ण भट्ट", "रामधारी सिंह ‘दिनकर’", "जयशंकर प्रसाद", "अज्ञेय"], "exp": "बालकृष्ण भट्ट ने 1877 में ‘हिन्दी प्रदीप’ मासिक पत्र निकाला और 33 वर्षों तक संपादन किया।"}, {"id": "hg02_pn", "chId": "hg02", "sec": "hi_gadya", "subj": "hi", "qt": "penname", "tag": "लेखक परिचय · गुलेरी", "q": "‘गुलेरी’ उपनाम से हिन्दी साहित्य में कौन प्रसिद्ध हैं?", "ans": "चंद्रधर शर्मा", "opts": ["चंद्रधर शर्मा", "रामधारी सिंह", "भरतजी श्रीवास्तव", "गजानन माधव"], "exp": "चंद्रधर शर्मा का उपनाम ‘गुलेरी’ था।"}, {"id": "hg02_bp", "chId": "hg02", "sec": "hi_gadya", "subj": "hi", "qt": "birthplace", "tag": "लेखक परिचय · गुलेरी", "q": "चंद्रधर शर्मा ‘गुलेरी’ का जन्म कहाँ हुआ था?", "ans": "जयपुर, राजस्थान", "opts": ["जयपुर, राजस्थान", "पटना, बिहार", "वाराणसी, उ.प्र.", "लाहौर"], "exp": "गुलेरी जी का जन्म 7 जुलाई 1883 को जयपुर (राजस्थान) में हुआ था; मूल निवास गुलेर (काँगड़ा) था।"}, {"id": "hg02_wk", "chId": "hg02", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · गुलेरी", "q": "‘सुखमय जीवन’ और ‘बुद्धू का काँटा’ किसकी प्रसिद्ध कहानियाँ हैं?", "ans": "चंद्रधर शर्मा ‘गुलेरी’", "opts": ["चंद्रधर शर्मा ‘गुलेरी’", "उदय प्रकाश", "मोहन राकेश", "अज्ञेय"], "exp": "गुलेरी जी ने कुल तीन कहानियाँ लिखीं—‘सुखमय जीवन’, ‘बुद्धू का काँटा’ और ‘उसने कहा था’।"}, {"id": "hg03_pn", "chId": "hg03", "sec": "hi_gadya", "subj": "hi", "qt": "penname", "tag": "लेखक परिचय · जयप्रकाश नारायण", "q": "‘लोकनायक’ के नाम से किन्हें जाना जाता है?", "ans": "जयप्रकाश नारायण", "opts": ["जयप्रकाश नारायण", "भगत सिंह", "रामधारी सिंह ‘दिनकर’", "नामवर सिंह"], "exp": "जयप्रकाश नारायण को ‘लोकनायक’ (और बचपन में ‘बाउल’) कहा जाता था।"}, {"id": "hg03_bp", "chId": "hg03", "sec": "hi_gadya", "subj": "hi", "qt": "birthplace", "tag": "लेखक परिचय · जयप्रकाश नारायण", "q": "जयप्रकाश नारायण का जन्म स्थान कहाँ है?", "ans": "सिताबदियारा (सारण, बिहार)", "opts": ["सिताबदियारा (सारण, बिहार)", "सिमरिया (बेगूसराय, बिहार)", "लम्ही (वाराणसी)", "मदनपुर (बिहार)"], "exp": "जयप्रकाश नारायण का जन्म 11 अक्टूबर 1902 को सिताबदियारा (बिहार-उ.प्र. सीमा) में हुआ।"}, {"id": "hg03_ft", "chId": "hg03", "sec": "hi_gadya", "subj": "hi", "qt": "fact", "tag": "लेखक परिचय · जयप्रकाश नारायण", "q": "जयप्रकाश नारायण को भारत रत्न (मरणोपरांत) किस वर्ष मिला?", "ans": "1999", "opts": ["1999", "1975", "1965", "2001"], "exp": "जयप्रकाश नारायण को 1965 में मैग्सेसे सम्मान और 1999 में भारत रत्न मिला।"}, {"id": "hg04_pn", "chId": "hg04", "sec": "hi_gadya", "subj": "hi", "qt": "penname", "tag": "लेखक परिचय · दिनकर", "q": "‘राष्ट्रकवि’ और ‘दिनकर’ उपनाम किस रचनाकार के हैं?", "ans": "रामधारी सिंह", "opts": ["रामधारी सिंह", "सुमित्रानंदन पंत", "जयशंकर प्रसाद", "सूर्यकांत त्रिपाठी"], "exp": "रामधारी सिंह ‘दिनकर’ को हिन्दी का राष्ट्रकवि कहा जाता है।"}, {"id": "hg04_bp", "chId": "hg04", "sec": "hi_gadya", "subj": "hi", "qt": "birthplace", "tag": "लेखक परिचय · दिनकर", "q": "रामधारी सिंह ‘दिनकर’ का जन्म कहाँ हुआ था?", "ans": "सिमरिया, बेगूसराय (बिहार)", "opts": ["सिमरिया, बेगूसराय (बिहार)", "सिताबदियारा (बिहार)", "जायस (उ.प्र.)", "गोरखपुर (उ.प्र.)"], "exp": "दिनकर जी का जन्म 23 सितंबर 1908 को सिमरिया (बेगूसराय, बिहार) में हुआ था।"}, {"id": "hg04_wk", "chId": "hg04", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · दिनकर", "q": "‘उर्वशी’, ‘रश्मिरथी’ और ‘संस्कृति के चार अध्याय’ किसकी कृतियाँ हैं?", "ans": "रामधारी सिंह ‘दिनकर’", "opts": ["रामधारी सिंह ‘दिनकर’", "जयशंकर प्रसाद", "मुक्तिबोध", "अशोक वाजपेयी"], "exp": "दिनकर को ‘उर्वशी’ पर ज्ञानपीठ (1972) और ‘संस्कृति के चार अध्याय’ पर साहित्य अकादमी पुरस्कार मिला।"}, {"id": "hg05_pn", "chId": "hg05", "sec": "hi_gadya", "subj": "hi", "qt": "penname", "tag": "लेखक परिचय · अज्ञेय", "q": "‘अज्ञेय’ किस रचनाकार का पूरा नाम है?", "ans": "सच्चिदानंद हीरानंद वात्स्यायन", "opts": ["सच्चिदानंद हीरानंद वात्स्यायन", "गजानन माधव", "भरतजी श्रीवास्तव", "वैद्यनाथ मिश्र"], "exp": "‘अज्ञेय’ का पूरा नाम सच्चिदानंद हीरानंद वात्स्यायन है।"}, {"id": "hg05_wk", "chId": "hg05", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · अज्ञेय", "q": "‘शेखर: एक जीवनी’ और ‘कितनी नावों में कितनी बार’ किसकी रचनाएँ हैं?", "ans": "अज्ञेय", "opts": ["अज्ञेय", "मोहन राकेश", "नामवर सिंह", "उदय प्रकाश"], "exp": "‘कितनी नावों में कितनी बार’ पर अज्ञेय को ज्ञानपीठ पुरस्कार मिला।"}, {"id": "hg06_bp", "chId": "hg06", "sec": "hi_gadya", "subj": "hi", "qt": "birthplace", "tag": "लेखक परिचय · भगत सिंह", "q": "शहीद भगत सिंह का जन्म कहाँ हुआ था?", "ans": "बंगा, चक नं. 105 (लायलपुर, पाकिस्तान)", "opts": ["बंगा, चक नं. 105 (लायलपुर, पाकिस्तान)", "अमृतसर, पंजाब", "इलाहाबाद, उ.प्र.", "पटना, बिहार"], "exp": "भगत सिंह का जन्म 28 सितंबर 1907 को बंगा गाँव, लायलपुर (वर्तमान पाकिस्तान) में हुआ।"}, {"id": "hg06_wk", "chId": "hg06", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · भगत सिंह", "q": "‘मैं नास्तिक क्यों हूँ’ (Why I Am an Atheist) किसकी प्रसिद्ध रचना है?", "ans": "भगत सिंह", "opts": ["भगत सिंह", "जयप्रकाश नारायण", "जे. कृष्णमूर्ति", "जगदीशचंद्र माथुर"], "exp": "भगत सिंह ने जेल में ‘मैं नास्तिक क्यों हूँ’ सहित कई ऐतिहासिक लेख व पत्र लिखे।"}, {"id": "hg07_wk", "chId": "hg07", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · जगदीशचंद्र माथुर", "q": "‘कोणार्क’ और ‘भोर का तारा’ नाटक किसने लिखे हैं?", "ans": "जगदीशचंद्र माथुर", "opts": ["जगदीशचंद्र माथुर", "मोहन राकेश", "जयशंकर प्रसाद", "बालकृष्ण भट्ट"], "exp": "जगदीशचंद्र माथुर के प्रमुख नाटक ‘कोणार्क’, ‘शारदीया’, ‘पहला राजा’ और ‘भोर का तारा’ हैं।"}, {"id": "hg08_wk", "chId": "hg08", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · मोहन राकेश", "q": "‘आषाढ़ का एक दिन’ और ‘आधे-अधूरे’ किसके प्रसिद्ध नाटक हैं?", "ans": "मोहन राकेश", "opts": ["मोहन राकेश", "जगदीशचंद्र माथुर", "उदय प्रकाश", "रघुवीर सहाय"], "exp": "मोहन राकेश आधुनिक हिन्दी नाटक के प्रमुख स्तंभ हैं।"}, {"id": "hg09_ft", "chId": "hg09", "sec": "hi_gadya", "subj": "hi", "qt": "fact", "tag": "लेखक परिचय · नामवर सिंह", "q": "नामवर सिंह को किस कृति पर साहित्य अकादमी पुरस्कार मिला था?", "ans": "कविता के नए प्रतिमान", "opts": ["कविता के नए प्रतिमान", "प्रगीत और समाज", "जूठन", "उर्वशी"], "exp": "नामवर सिंह को ‘कविता के नए प्रतिमान’ (1971) पर साहित्य अकादमी पुरस्कार मिला।"}, {"id": "hg10_wk", "chId": "hg10", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · ओमप्रकाश वाल्मीकि", "q": "‘सलाम’, ‘घुसपैठिए’ और ‘सदियों का संताप’ किसकी रचनाएँ हैं?", "ans": "ओमप्रकाश वाल्मीकि", "opts": ["ओमप्रकाश वाल्मीकि", "उदय प्रकाश", "मलयज", "नामवर सिंह"], "exp": "‘जूठन’ आत्मकथा के अलावा ओमप्रकाश वाल्मीकि ने ‘सलाम’ और ‘सदियों का संताप’ लिखीं।"}, {"id": "hg11_pn", "chId": "hg11", "sec": "hi_gadya", "subj": "hi", "qt": "penname", "tag": "लेखक परिचय · मलयज", "q": "‘मलयज’ किस लेखक का उपनाम है?", "ans": "भरतजी श्रीवास्तव", "opts": ["भरतजी श्रीवास्तव", "चंद्रधर शर्मा", "गजानन माधव", "सच्चिदानंद वात्स्यायन"], "exp": "मलयज का मूल नाम भरतजी श्रीवास्तव था (जन्म: महुई, आज़मगढ़)।"}, {"id": "hg12_wk", "chId": "hg12", "sec": "hi_gadya", "subj": "hi", "qt": "works", "tag": "लेखक परिचय · उदय प्रकाश", "q": "‘पीली छतरी वाली लड़की’ और ‘दरियाई घोड़ा’ किसकी रचनाएँ हैं?", "ans": "उदय प्रकाश", "opts": ["उदय प्रकाश", "विनोद कुमार शुक्ल", "अशोक वाजपेयी", "ज्ञानेंद्रपति"], "exp": "उदय प्रकाश की प्रसिद्ध रचनाएँ ‘तिरिछ’, ‘दरियाई घोड़ा’, ‘पीली छतरी वाली लड़की’ हैं।"}, {"id": "hg13_ft", "chId": "hg13", "sec": "hi_gadya", "subj": "hi", "qt": "fact", "tag": "लेखक परिचय · जे. कृष्णमूर्ति", "q": "जे. कृष्णमूर्ति (जिद्दू कृष्णमूर्ति) को किस रूप में जाना जाता है?", "ans": "विश्व शिक्षक (World Teacher) एवं दार्शनिक", "opts": ["विश्व शिक्षक (World Teacher) एवं दार्शनिक", "राष्ट्रकवि", "दलित आत्मकथाकार", "रीतिकालीन कवि"], "exp": "जे. कृष्णमूर्ति एक महान दार्शनिक व विश्व शिक्षक थे (जन्म: मदनपल्ली, आंध्र प्रदेश)।"}, {"id": "hpa01_pn", "chId": "hpa01", "sec": "hi_padya", "subj": "hi", "qt": "penname", "tag": "कवि परिचय · जायसी", "q": "‘प्रेम के पीर के कवि’ किसे कहा जाता है?", "ans": "मलिक मुहम्मद जायसी", "opts": ["मलिक मुहम्मद जायसी", "सूरदास", "तुलसीदास", "भूषण"], "exp": "जायसी सूफी काव्यधारा के ‘प्रेम के पीर’ के कवि माने जाते हैं।"}, {"id": "hpa01_wk", "chId": "hpa01", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · जायसी", "q": "‘पद्मावत’, ‘अखरावट’ और ‘आखिरी कलाम’ किसकी रचनाएँ हैं?", "ans": "मलिक मुहम्मद जायसी", "opts": ["मलिक मुहम्मद जायसी", "तुलसीदास", "सूरदास", "नाभादास"], "exp": "जायसी की प्रमुख रचनाएँ ‘पद्मावत’, ‘अखरावट’, ‘आखिरी कलाम’ और ‘चित्ररेखा’ हैं।"}, {"id": "hpa02_wk", "chId": "hpa02", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · सूरदास", "q": "‘सूरसागर’, ‘साहित्य लहरी’ और ‘सूरसारावली’ किसकी कृतियाँ हैं?", "ans": "सूरदास", "opts": ["सूरदास", "तुलसीदास", "नाभादास", "जायसी"], "exp": "भक्तिकाल के कृष्णभक्त कवि सूरदास की ये तीनों प्रमुख रचनाएँ हैं।"}, {"id": "hpa03_wk", "chId": "hpa03", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · तुलसीदास", "q": "‘रामचरितमानस’, ‘विनय पत्रिका’ और ‘कवितावली’ के रचयिता कौन हैं?", "ans": "गोस्वामी तुलसीदास", "opts": ["गोस्वामी तुलसीदास", "सूरदास", "नाभादास", "मलिक मुहम्मद जायसी"], "exp": "तुलसीदास (मूल नाम: रामबोला) ने ‘रामचरितमानस’ और ‘विनय पत्रिका’ की रचना की।"}, {"id": "hpa04_wk", "chId": "hpa04", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · नाभादास", "q": "‘भक्तमाल’ किसकी प्रसिद्ध रचना है?", "ans": "नाभादास", "opts": ["नाभादास", "भूषण", "तुलसीदास", "सूरदास"], "exp": "नाभादास ने ‘भक्तमाल’ (1585–1596) की रचना की जिसमें लगभग 200 भक्त कवियों का चरित्र है।"}, {"id": "hpa05_pn", "chId": "hpa05", "sec": "hi_padya", "subj": "hi", "qt": "penname", "tag": "कवि परिचय · भूषण", "q": "कवि ‘भूषण’ को ‘भूषण’ की उपाधि किसने दी थी?", "ans": "राजा रुद्रशाह (चित्रकूट के सोलंकी राजा)", "opts": ["राजा रुद्रशाह (चित्रकूट के सोलंकी राजा)", "छत्रपति शिवाजी", "महाराजा छत्रसाल", "अकबर"], "exp": "चित्रकूट के सोलंकी राजा रुद्रशाह ने इन्हें ‘भूषण’ की उपाधि दी; इनकी रचनाएँ ‘शिवराजभूषण’, ‘शिवाबावनी’, ‘छत्रसाल दशक’ हैं।"}, {"id": "hpa06_wk", "chId": "hpa06", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · जयशंकर प्रसाद", "q": "‘कामायनी’, ‘आँसू’, ‘झरना’ और ‘लहर’ किस छायावादी कवि की रचनाएँ हैं?", "ans": "जयशंकर प्रसाद", "opts": ["जयशंकर प्रसाद", "सुभद्रा कुमारी चौहान", "शमशेर बहादुर सिंह", "मुक्तिबोध"], "exp": "जयशंकर प्रसाद छायावाद के प्रमुख स्तंभ हैं और ‘कामायनी’ उनका महाकाव्य है।"}, {"id": "hpa07_wk", "chId": "hpa07", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवयित्री परिचय · सुभद्रा कुमारी चौहान", "q": "‘मुकुल’, ‘त्रिधारा’ और ‘बिखरे मोती’ किसकी रचनाएँ हैं?", "ans": "सुभद्रा कुमारी चौहान", "opts": ["सुभद्रा कुमारी चौहान", "महादेवी वर्मा", "मीराबाई", "कमला दास"], "exp": "सुभद्रा कुमारी चौहान (जन्म: निहालपुर, इलाहाबाद) को ‘मुकुल’ पर सेकसरिया पुरस्कार मिला।"}, {"id": "hpa08_pn", "chId": "hpa08", "sec": "hi_padya", "subj": "hi", "qt": "penname", "tag": "कवि परिचय · शमशेर बहादुर सिंह", "q": "हिन्दी साहित्य में ‘कवियों के कवि’ किसे कहा जाता है?", "ans": "शमशेर बहादुर सिंह", "opts": ["शमशेर बहादुर सिंह", "रघुवीर सहाय", "अशोक वाजपेयी", "ज्ञानेंद्रपति"], "exp": "शमशेर बहादुर सिंह (दूसरे सप्तक के कवि) को ‘कवियों के कवि’ कहा जाता है।"}, {"id": "hpa09_wk", "chId": "hpa09", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · मुक्तिबोध", "q": "‘चाँद का मुँह टेढ़ा है’ और ‘भूरी-भूरी खाक धूल’ किसकी रचनाएँ हैं?", "ans": "गजानन माधव मुक्तिबोध", "opts": ["गजानन माधव मुक्तिबोध", "रघुवीर सहाय", "विनोद कुमार शुक्ल", "शमशेर बहादुर सिंह"], "exp": "मुक्तिबोध (तार सप्तक के कवि) का जन्म श्योपुर, ग्वालियर (म.प्र.) में हुआ था।"}, {"id": "hpa10_wk", "chId": "hpa10", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · रघुवीर सहाय", "q": "‘सीढ़ियों पर धूप में’, ‘आत्महत्या के विरुद्ध’ और ‘लोग भूल गए हैं’ किसकी कृतियाँ हैं?", "ans": "रघुवीर सहाय", "opts": ["रघुवीर सहाय", "अशोक वाजपेयी", "ज्ञानेंद्रपति", "उदय प्रकाश"], "exp": "रघुवीर सहाय को ‘लोग भूल गए हैं’ पर साहित्य अकादमी पुरस्कार मिला।"}, {"id": "hpa11_wk", "chId": "hpa11", "sec": "hi_padya", "subj": "hi", "qt": "works", "tag": "कवि परिचय · विनोद कुमार शुक्ल", "q": "‘नौकर की कमीज़’ और ‘दीवार में एक खिड़की रहती थी’ किसकी प्रसिद्ध कृतियाँ हैं?", "ans": "विनोद कुमार शुक्ल", "opts": ["विनोद कुमार शुक्ल", "अशोक वाजपेयी", "ज्ञानेंद्रपति", "नामवर सिंह"], "exp": "विनोद कुमार शुक्ल (जन्म: राजनांदगाँव, छत्तीसगढ़) को ‘दीवार में एक खिड़की रहती थी’ पर साहित्य अकादमी पुरस्कार मिला।"}, {"id": "hpa12_ft", "chId": "hpa12", "sec": "hi_padya", "subj": "hi", "qt": "fact", "tag": "कवि परिचय · अशोक वाजपेयी", "q": "अशोक वाजपेयी को किस काव्य-संग्रह पर साहित्य अकादमी पुरस्कार प्राप्त हुआ?", "ans": "कहीं नहीं वहीं", "opts": ["कहीं नहीं वहीं", "संशयात्मा", "लोग भूल गए हैं", "मुकुल"], "exp": "अशोक वाजपेयी का जन्म दुर्ग (छत्तीसगढ़) में हुआ; ‘कहीं नहीं वहीं’ पर उन्हें साहित्य अकादमी मिला।"}, {"id": "hpa13_ft", "chId": "hpa13", "sec": "hi_padya", "subj": "hi", "qt": "fact", "tag": "कवि परिचय · ज्ञानेंद्रपति", "q": "ज्ञानेंद्रपति का जन्म कहाँ हुआ था और उन्हें किस कृति पर साहित्य अकादमी मिला?", "ans": "पथरगामा (गोड्डा, झारखंड) · ‘संशयात्मा’", "opts": ["पथरगामा (गोड्डा, झारखंड) · ‘संशयात्मा’", "सिमरिया (बिहार) · ‘उर्वशी’", "वाराणसी · ‘कामायनी’", "दुर्ग · ‘हार-जीत’"], "exp": "ज्ञानेंद्रपति का जन्म पथरगामा (गोड्डा, झारखंड) में हुआ और 2006 में ‘संशयात्मा’ पर साहित्य अकादमी पुरस्कार मिला।"}, {"id": "ep01_pn", "chId": "ep01", "sec": "en_prose", "subj": "en", "qt": "penname", "tag": "Author Details · Mahatma Gandhi", "q": "By which popular title / other name is Mahatma Gandhi (Mohandas Karamchand Gandhi) known?", "ans": "Bapu / Father of the Nation", "opts": ["Bapu / Father of the Nation", "People's Poet", "War Poet", "Metaphysical Poet"], "exp": "Mahatma Gandhi (born 2 Oct 1869 at Porbandar, Gujarat) is revered as Bapu and Father of the Nation."}, {"id": "ep01_wk", "chId": "ep01", "sec": "en_prose", "subj": "en", "qt": "works", "tag": "Author Details · Mahatma Gandhi", "q": "Who wrote ‘My Experiments with Truth’ and ‘Hind Swaraj’?", "ans": "Mahatma Gandhi", "opts": ["Mahatma Gandhi", "Dr. Zakir Hussain", "Bertrand Russell", "Martin Luther King Jr."], "exp": "Mahatma Gandhi wrote his autobiography ‘The Story of My Experiments with Truth’ and ‘Hind Swaraj’."}, {"id": "ep02_ft", "chId": "ep02", "sec": "en_prose", "subj": "en", "qt": "fact", "tag": "Author Details · Dr. Zakir Hussain", "q": "What high constitutional post did Dr. Zakir Hussain hold in India in 1967 (and earlier in Bihar)?", "ans": "3rd President of India (and former Governor of Bihar)", "opts": ["3rd President of India (and former Governor of Bihar)", "Prime Minister of India", "Chief Justice of India", "Speaker of Lok Sabha"], "exp": "Dr. Zakir Hussain (born in Hyderabad, 8 Feb 1897) served as Governor of Bihar (1957–62) and 3rd President of India (1967–69)."}, {"id": "ep03_wk", "chId": "ep03", "sec": "en_prose", "subj": "en", "qt": "works", "tag": "Author Details · Manohar Malgonkar", "q": "‘Distant Drum’, ‘The Princes’ and ‘A Bend in the Ganges’ are famous novels by whom?", "ans": "Manohar Malgonkar", "opts": ["Manohar Malgonkar", "H. E. Bates", "Shiga Naoya", "Pearl S. Buck"], "exp": "Manohar Malgonkar (1913–2010) was an Indian English novelist and former army officer."}, {"id": "ep04_ft", "chId": "ep04", "sec": "en_prose", "subj": "en", "qt": "fact", "tag": "Author Details · Martin Luther King Jr.", "q": "In which year did Martin Luther King Jr. receive the Nobel Peace Prize (also known as ‘Black Gandhi’)?", "ans": "1964", "opts": ["1964", "1950", "1948", "1938"], "exp": "Martin Luther King Jr. (born Atlanta, USA) received the Nobel Peace Prize in 1964."}, {"id": "ep05_wk", "chId": "ep05", "sec": "en_prose", "subj": "en", "qt": "works", "tag": "Author Details · Bertrand Russell", "q": "Who wrote ‘A History of Western Philosophy’ and won the 1950 Nobel Prize in Literature?", "ans": "Bertrand Russell", "opts": ["Bertrand Russell", "Dorothy L. Sayers", "Pearl S. Buck", "T. S. Eliot"], "exp": "British philosopher and mathematician Bertrand Russell won the Nobel Prize in Literature in 1950."}, {"id": "ep06_bp", "chId": "ep06", "sec": "en_prose", "subj": "en", "qt": "birthplace", "tag": "Author Details · Shiga Naoya", "q": "Shiga Naoya (‘The Artist’) was a celebrated short-story writer from which country?", "ans": "Japan", "opts": ["Japan", "China", "Russia", "England"], "exp": "Shiga Naoya (1883–1971) was a renowned Japanese writer of the 20th century."}, {"id": "ep07_bp", "chId": "ep07", "sec": "en_prose", "subj": "en", "qt": "birthplace", "tag": "Author Details · Germaine Greer", "q": "Germaine Greer (author of ‘The Female Eunuch’ and ‘A Child Is Born’) was born in which country?", "ans": "Australia (Melbourne)", "opts": ["Australia (Melbourne)", "England (London)", "USA (Missouri)", "India (Kerala)"], "exp": "Germaine Greer is an Australian feminist writer born in Melbourne in 1939."}, {"id": "ep08_ft", "chId": "ep08", "sec": "en_prose", "subj": "en", "qt": "fact", "tag": "Author Details · Dorothy L. Sayers", "q": "Dorothy L. Sayers was one of the first women to graduate from which university?", "ans": "Oxford University", "opts": ["Oxford University", "Cambridge University", "Harvard University", "London University"], "exp": "Dorothy L. Sayers (born in Oxford, 1893) was among the first women to obtain an Oxford degree."}, {"id": "ep09_wk", "chId": "ep09", "sec": "en_prose", "subj": "en", "qt": "works", "tag": "Author Details · H. E. Bates", "q": "‘The Darling Buds of May’ and ‘Fair Stood the Wind for France’ were written by whom?", "ans": "H. E. Bates", "opts": ["H. E. Bates", "D. H. Lawrence", "Walter de la Mare", "Manohar Malgonkar"], "exp": "H. E. Bates (born in Northamptonshire, England) was a prolific English short-story writer and novelist."}, {"id": "ep10_ft", "chId": "ep10", "sec": "en_prose", "subj": "en", "qt": "fact", "tag": "Author Details · Pearl S. Buck", "q": "For which famous novel did Pearl S. Buck win the Pulitzer Prize (and later the 1938 Nobel Prize)?", "ans": "The Good Earth", "opts": ["The Good Earth", "The Waste Land", "Sons and Lovers", "The Princes"], "exp": "Pearl S. Buck (American writer raised in China) won the 1938 Nobel Prize in Literature; ‘The Good Earth’ is her masterpiece."}, {"id": "ep11_bp", "chId": "ep11", "sec": "en_prose", "subj": "en", "qt": "birthplace", "tag": "Author Details · Anton Chekhov", "q": "Anton Chekhov (‘A Marriage Proposal’) was a famous dramatist and physician from which country?", "ans": "Russia", "opts": ["Russia", "France", "England", "Germany"], "exp": "Anton Chekhov (1860–1904) was a Russian playwright and short-story writer."}, {"id": "epo01_pn", "chId": "epo01", "sec": "en_poetry", "subj": "en", "qt": "penname", "tag": "Poet Details · John Donne", "q": "John Donne (‘Sweetest Love, I Do Not Goe’) is famous as the pioneer of which poetry style?", "ans": "Metaphysical Poet", "opts": ["Metaphysical Poet", "People's Poet", "War Poet", "Romantic Poet"], "exp": "John Donne (born in London, 1572) is known as the pioneer of Metaphysical poetry; his works include ‘Songs and Sonnets’."}, {"id": "epo02_pn", "chId": "epo02", "sec": "en_poetry", "subj": "en", "qt": "penname", "tag": "Poet Details · Walt Whitman", "q": "Who is known as the ‘People's Poet’ and wrote the famous collection ‘Leaves of Grass’?", "ans": "Walt Whitman", "opts": ["Walt Whitman", "John Keats", "Rupert Brooke", "W. H. Auden"], "exp": "American poet Walt Whitman (1819–1892) is called the ‘People's Poet’; his major works are ‘Leaves of Grass’ and ‘Drum-Taps’."}, {"id": "epo03_wk", "chId": "epo03", "sec": "en_poetry", "subj": "en", "qt": "works", "tag": "Poet Details · W. H. Auden", "q": "Who won the Pulitzer Prize for ‘The Age of Anxiety’ (1948)?", "ans": "W. H. Auden", "opts": ["W. H. Auden", "T. S. Eliot", "D. H. Lawrence", "Walter de la Mare"], "exp": "W. H. Auden (born in York, England) won the Pulitzer Prize in 1948 for ‘The Age of Anxiety’."}, {"id": "epo04_pn", "chId": "epo04", "sec": "en_poetry", "subj": "en", "qt": "penname", "tag": "Poet Details · John Keats", "q": "John Keats (‘Ode to Autumn’) belongs to which famous group of English poets?", "ans": "Romantic Poets", "opts": ["Romantic Poets", "Metaphysical Poets", "War Poets", "Modernist Poets"], "exp": "John Keats (1795–1821, born in London) was a great Romantic poet; his works include ‘Endymion’, ‘Lamia’, and ‘Hyperion’."}, {"id": "epo05_ft", "chId": "epo05", "sec": "en_poetry", "subj": "en", "qt": "fact", "tag": "Poet Details · Walter de la Mare", "q": "Which poet wrote ‘Songs for Children’ and ‘Peacock Pie’, and received the Order of Merit in 1953?", "ans": "Walter de la Mare", "opts": ["Walter de la Mare", "Rupert Brooke", "Keki N. Daruwalla", "John Donne"], "exp": "Walter de la Mare (1873–1956) is famous for children's poetry and received the Order of Merit from Queen Elizabeth II."}, {"id": "epo06_pn", "chId": "epo06", "sec": "en_poetry", "subj": "en", "qt": "penname", "tag": "Poet Details · Rupert Brooke", "q": "Who is remembered as a handsome young ‘War Poet’ of World War I?", "ans": "Rupert Brooke", "opts": ["Rupert Brooke", "W. H. Auden", "Walt Whitman", "D. H. Lawrence"], "exp": "Rupert Brooke (born 1887 in Rugby, England; died 1915) is celebrated as a WWI War Poet."}, {"id": "epo07_wk", "chId": "epo07", "sec": "en_poetry", "subj": "en", "qt": "works", "tag": "Poet Details · T. S. Eliot", "q": "Who wrote ‘The Waste Land’ and ‘Murder in the Cathedral’, winning the 1948 Nobel Prize?", "ans": "T. S. Eliot", "opts": ["T. S. Eliot", "W. H. Auden", "John Keats", "Kamala Das"], "exp": "T. S. Eliot (born in St. Louis, Missouri, USA) wrote ‘The Waste Land’ and ‘Old Possum's Book of Practical Cats’."}, {"id": "epo08_ft", "chId": "epo08", "sec": "en_poetry", "subj": "en", "qt": "fact", "tag": "Poet Details · Keki N. Daruwalla", "q": "Keki N. Daruwalla (‘Fire-Hymn’) served in which Indian service before becoming a Sahitya Akademi poet?", "ans": "Indian Police Service (IPS)", "opts": ["Indian Police Service (IPS)", "Indian Administrative Service (IAS)", "Indian Foreign Service (IFS)", "Indian Army"], "exp": "Keki N. Daruwalla (born in Lahore, 1937) was an IPS officer and won the Sahitya Akademi Award (1984) for ‘The Keeper of the Dead’."}, {"id": "epo09_wk", "chId": "epo09", "sec": "en_poetry", "subj": "en", "qt": "works", "tag": "Poet Details · D. H. Lawrence", "q": "‘Sons and Lovers’, ‘The Rainbow’ and ‘Women in Love’ are famous novels by whom?", "ans": "D. H. Lawrence", "opts": ["D. H. Lawrence", "H. E. Bates", "John Donne", "T. S. Eliot"], "exp": "D. H. Lawrence (born in Eastwood, Nottinghamshire) wrote ‘Sons and Lovers’ and the poem ‘Snake’."}, {"id": "epo10_pn", "chId": "epo10", "sec": "en_poetry", "subj": "en", "qt": "penname", "tag": "Poet Details · Kamala Das", "q": "What was the famous Malayalam pen name / other name of poetess Kamala Das?", "ans": "Madhavikutty (later Kamala Surayya)", "opts": ["Madhavikutty (later Kamala Surayya)", "Sarojini Naidu", "Toru Dutt", "Mahadevi Verma"], "exp": "Kamala Das (born in Punnayurkulam, Kerala) wrote in Malayalam as ‘Madhavikutty’ and wrote ‘My Story’ & ‘Summer in Calcutta’."}]);
   WQS = WQS.concat(EN_CHAPS);
   for(var g=0;g<EN_GRM.length;g++){
     var gg = EN_GRM[g];
@@ -4305,6 +4340,11 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
         closeGrmDrawer(); if($("upGrmScroll")) $("upGrmScroll").scrollTop=0; renderGrmNotes();
       });
     }
+    // Show Flashcards/Slides/Match ONLY for vocabulary/pair topics (Synonyms, Antonyms, Idioms, One-Word, Phrases, Spelling, पर्यायवाची, विलोम, मुहावरे, लोकोक्तियाँ)
+    var allowGrmFlash = isEn ? ([7,8,9,10,24].indexOf(grmNoteIdx) !== -1) : ([13,14,15,16,17].indexOf(grmNoteIdx) !== -1);
+    if($("upGrmModeBar")) $("upGrmModeBar").style.display = allowGrmFlash ? "" : "none";
+    if(!allowGrmFlash && grmNoteMode !== "notes") grmNoteMode = "notes";
+
     // Sync mode bar buttons
     var mbs = $("upGrmModeBar").querySelectorAll("button");
     for(var mb=0;mb<mbs.length;mb++){
@@ -4914,7 +4954,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
             if(sec==="en_all" && q.subj!=="en") return false;
             if(sec!=="all" && sec!=="hi_all" && sec!=="en_all" && q.sec!==sec) return false;
           }
-          if(qt!=="all" && q.qt!==qt) return false;
+          if(qt==="authors_only"){ if(q.qt==="chapter") return false; } else if(qt!=="all" && q.qt!==qt) return false;
           return true;
         });
     var pool = [];
@@ -5208,7 +5248,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     renderWT();
   }
   $("upWCardsBtn").addEventListener("click", openEnFlash);
-  $("upGoTableBtn").addEventListener("click", function(){ if(!isPro() && (!window.__digLocks || window.__digLocks.lockTable)){ openSubModal(); return; } openMasterTable(); });
+  if($("upGoTableBtn")) $("upGoTableBtn").addEventListener("click", function(){ if(!isPro() && (!window.__digLocks || window.__digLocks.lockTable)){ openSubModal(); return; } openMasterTable(); });
   $("upWTClose").addEventListener("click", function(){ $("upWTableOv").classList.remove("on"); });
   $("upWTSearch").addEventListener("input", renderWT);
   var wtb = $("upWTSubj").querySelectorAll("button");
@@ -5274,7 +5314,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
   // Home Quick Cards (Subject-aware & Home closes cleanly before #nov/#lov/#grov)
   $("upGoWritersBtn").addEventListener("click", function(){
     var s = curSubj==="hi" ? "hi_all" : (curSubj==="en" ? "en_all" : "all");
-    startWriters(s,"all","practice",20);
+    startWriters(s,"authors_only","practice",30);
   });
   $("upGoSumBtn").addEventListener("click", openSummary);
   $("upGoNotesBtn").addEventListener("click", function(){ clickOrigTile("pdf"); });
@@ -5755,5 +5795,71 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   </div>
 </div>
 
+<div id="digWatermark" aria-hidden="true"></div>
+<div id="digPrivacyShield">
+  <div style="font-size:44px;margin-bottom:10px">&#128274;</div>
+  <div style="font-size:19px;font-weight:900;margin-bottom:6px">Protected Content</div>
+  <div style="font-size:13.5px;color:#cbd5e1;max-width:320px;line-height:1.5">Screen recording, screenshot ya background capture suraksha ke liye block hai. Padhai jaari rakhne ke liye app par wapas tap karein.</div>
+</div>
+<script>
+(function(){
+  var shield = document.getElementById("digPrivacyShield");
+  var wm = document.getElementById("digWatermark");
+  function showShield(ms){
+    if(!shield) return;
+    document.body.classList.add("dig-rec-blur");
+    shield.classList.add("on");
+    if(ms){ setTimeout(hideShield, ms); }
+  }
+  function hideShield(){
+    if(!shield || document.visibilityState === "hidden") return;
+    document.body.classList.remove("dig-rec-blur");
+    shield.classList.remove("on");
+  }
+  if(shield) shield.addEventListener("click", hideShield);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "hidden") showShield();
+    else hideShield();
+  });
+  window.addEventListener("blur", function(){ showShield(); });
+  window.addEventListener("focus", function(){ hideShield(); });
+  document.addEventListener("contextmenu", function(e){
+    var tg = e.target && e.target.tagName;
+    if(tg !== "INPUT" && tg !== "TEXTAREA") e.preventDefault();
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "PrintScreen" || e.keyCode === 44){
+      try{ if(navigator.clipboard) navigator.clipboard.writeText(""); }catch(_){}
+      showShield(2500);
+      e.preventDefault();
+    }
+    if((e.ctrlKey || e.metaKey) && ["p","P","s","S","u","U"].indexOf(e.key) !== -1){
+      e.preventDefault();
+    }
+    if(e.key === "F12" || ((e.ctrlKey || e.metaKey) && e.shiftKey && ["I","i","J","j","C","c"].indexOf(e.key) !== -1)){
+      e.preventDefault();
+    }
+  });
+  try{
+    if(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia){
+      navigator.mediaDevices.getDisplayMedia = function(){
+        showShield(2500);
+        return Promise.reject(new DOMException("Screen capture disabled for DIGICATION protected content", "NotAllowedError"));
+      };
+    }
+  }catch(_){}
+  function refreshWatermark(){
+    if(!wm) return;
+    var p = {};
+    try{ p = JSON.parse(localStorage.getItem("bseb_hi_pro_profile") || "{}") || {}; }catch(_){}
+    var lbl = "DIGICATION" + (p.phone ? " · " + p.phone : "") + (p.email ? " · " + p.email : "");
+    var h = "";
+    for(var i=0;i<10;i++) h += "<span>" + lbl.replace(/[<>&]/g,"") + "</span>";
+    wm.innerHTML = h;
+  }
+  refreshWatermark();
+  setInterval(refreshWatermark, 5000);
+})();
+</script>
 </body>
 </html>

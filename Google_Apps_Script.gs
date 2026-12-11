@@ -60,7 +60,7 @@ function maskEmail(em) {
   return show + "@" + parts[1];
 }
 
-function findMatchingSub(ss, appId, phone, email) {
+function findMatchingSub(ss, appId, phone, email, allowPendingOtp) {
   var sub = ss.getSheetByName("Subscriptions");
   if (!sub) return { sub: null, foundRejected: false, foundPending: false, rowIdx: -1, row: null };
   var pIn = normPhone(phone);
@@ -91,6 +91,12 @@ function findMatchingSub(ss, appId, phone, email) {
 
     if (rStatus === "REJECTED") { foundRejected = true; continue; }
     if (rStatus === "PENDING") { foundPending = true; continue; }
+    if (rStatus === "PENDING_OTP") {
+      if (allowPendingOtp) {
+        return { sub: sub, rowIdx: i + 1, row: rows[i], pendingOtp: true, foundRejected: false, foundPending: false, expiredRow: null };
+      }
+      foundPending = true; continue;
+    }
     if (rStatus === "APPROVED") {
       if (isRowExpired(rows[i][11])) {
         expiredRow = { rowIdx: i + 1, row: rows[i] };
@@ -198,7 +204,28 @@ function doPost(e) {
     var subF = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId", "ExpiryDate"]);
     ensureSubHeaders(subF);
     var expF = calcExpiryIso(data.plan || "Friend Free PRO", data.days || 30);
-    subF.appendRow([now, data.name || "Friend VIP", data.phone || "", data.email || "", "Owner VIP", data.plan || "Friend Free PRO", 0, "FREE-OWNER", "APPROVED", appId, "", expF]);
+    var vipOtp = String(Math.floor(100000 + Math.random() * 900000));
+    subF.appendRow([now, data.name || "Friend VIP", data.phone || "", data.email || "", "Owner VIP", data.plan || "Friend Free PRO", 0, "VIP-OTP:" + vipOtp, "PENDING_OTP", appId, "", expF]);
+    var vipRowIdx = subF.getLastRow();
+    CacheService.getScriptCache().put("dig_vip_otp_" + vipRowIdx, vipOtp, 86400);
+    try {
+      var ownerEmail = "";
+      try { ownerEmail = Session.getEffectiveUser().getEmail(); } catch(e1) {}
+      if (!ownerEmail) { try { ownerEmail = Session.getActiveUser().getEmail(); } catch(e2) {} }
+      if (ownerEmail && ownerEmail.indexOf("@") !== -1) {
+        MailApp.sendEmail({
+          to: ownerEmail,
+          subject: "DIGICATION Friend PRO OTP: " + vipOtp + " (" + (data.name || "Friend") + ")",
+          body: "DIGICATION Friend Free PRO Activation OTP:\n\n"
+            + "Friend Name: " + (data.name || "Friend VIP") + "\n"
+            + "Mobile: " + (data.phone || "-") + "\n"
+            + "Email: " + (data.email || "-") + "\n"
+            + "Validity: " + (data.days || 30) + " days\n\n"
+            + "6-Digit Activation OTP: " + vipOtp + "\n\n"
+            + "Apne dost ko ye 6-digit OTP batayein. Student App me 'Have Owner / Friend OTP? Enter 6-Digit OTP' par daalte hi turant uska PRO chalu ho jayega."
+        });
+      }
+    } catch(mailErr) {}
   }
   else if (act === "set_sub_status") {
     var sub2 = ss.getSheetByName("Subscriptions");
@@ -335,7 +362,10 @@ function doGet(e) {
     var phone = (e.parameter.phone || "").trim();
     var email = (e.parameter.email || "").trim().toLowerCase();
     var devId = (e.parameter.deviceId || "").trim();
-    var res = findMatchingSub(ss, appId, phone, email);
+    var res = findMatchingSub(ss, appId, phone, email, true);
+    if (res.pendingOtp) {
+      return ContentService.createTextOutput(JSON.stringify({ok: false, friend_otp_required: true})).setMimeType(ContentService.MimeType.JSON);
+    }
     if (res.expiredRow) {
       return ContentService.createTextOutput(JSON.stringify({ok: false, expired: true, expiry: res.expiredRow.row[11]})).setMimeType(ContentService.MimeType.JSON);
     }
@@ -370,7 +400,7 @@ function doGet(e) {
     var emailV = (e.parameter.email || "").trim().toLowerCase();
     var devIdV = (e.parameter.deviceId || "").trim();
     var otpIn = (e.parameter.otp || "").trim();
-    var resV = findMatchingSub(ss, appId, phoneV, emailV);
+    var resV = findMatchingSub(ss, appId, phoneV, emailV, true);
     if (resV.expiredRow) {
       return ContentService.createTextOutput(JSON.stringify({pro: false, expired: true})).setMimeType(ContentService.MimeType.JSON);
     }
@@ -381,12 +411,26 @@ function doGet(e) {
     if (boundDevV && devIdV && boundDevV !== devIdV) {
       return ContentService.createTextOutput(JSON.stringify({pro: false, blocked: true, reason: "device_mismatch"})).setMimeType(ContentService.MimeType.JSON);
     }
-    var cacheKeyV = "dig_otp_" + resV.rowIdx + "_" + (devIdV || "nodev");
-    var savedOtp = CacheService.getScriptCache().get(cacheKeyV);
-    if (!savedOtp || otpIn !== savedOtp) {
-      return ContentService.createTextOutput(JSON.stringify({pro: false, wrong_otp: true})).setMimeType(ContentService.MimeType.JSON);
+    if (resV.pendingOtp) {
+      var vipKey = "dig_vip_otp_" + resV.rowIdx;
+      var savedVipOtp = CacheService.getScriptCache().get(vipKey);
+      var utrCol = String(resV.row[7] || "").trim();
+      var otpMatch = (savedVipOtp && otpIn === savedVipOtp) || (utrCol === "VIP-OTP:" + otpIn);
+      if (!otpMatch) {
+        return ContentService.createTextOutput(JSON.stringify({pro: false, wrong_otp: true})).setMimeType(ContentService.MimeType.JSON);
+      }
+      CacheService.getScriptCache().remove(vipKey);
+      ensureSubHeaders(resV.sub);
+      resV.sub.getRange(resV.rowIdx, 8).setValue("VIP-UNLOCKED");
+      resV.sub.getRange(resV.rowIdx, 9).setValue("APPROVED");
+    } else {
+      var cacheKeyV = "dig_otp_" + resV.rowIdx + "_" + (devIdV || "nodev");
+      var savedOtp = CacheService.getScriptCache().get(cacheKeyV);
+      if (!savedOtp || otpIn !== savedOtp) {
+        return ContentService.createTextOutput(JSON.stringify({pro: false, wrong_otp: true})).setMimeType(ContentService.MimeType.JSON);
+      }
+      CacheService.getScriptCache().remove(cacheKeyV);
     }
-    CacheService.getScriptCache().remove(cacheKeyV);
     if (!boundDevV && devIdV) {
       ensureSubHeaders(resV.sub);
       resV.sub.getRange(resV.rowIdx, 11).setValue(devIdV);
