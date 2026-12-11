@@ -4432,11 +4432,11 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     var cfg = getCfg();
     if(!cfg.scriptUrl || !prof || (!prof.phone && !prof.email) || !navigator.onLine) return;
     var lastChk = Number(loadJ("last_pro_bg_chk", 0) || 0);
-    if(Date.now() - lastChk < 300000) return;
+    if(Date.now() - lastChk < 60000) return;
     saveP("last_pro_bg_chk", Date.now());
     var url = cfg.scriptUrl + "?action=check_pro&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||"") + "&deviceId=" + encodeURIComponent(getDeviceId());
     fetch(url).then(function(r){ return r.json(); }).then(function(d){
-      if(d && (d.blocked || d.reason==="device_mismatch" || d.revoked || d.expired || d.need_otp)){
+      if(d && d.pro === false){
         saveP("pro_state", {active:false});
         updateProBadge();
         if(typeof renderChapterList==="function") renderChapterList();

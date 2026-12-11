@@ -120,7 +120,7 @@
         <button class="btn pri" id="savePricingBtn" style="width:100%">&#128190; Save Price &amp; UPI to App</button>
       </div>
     </div>
-    <h3 style="margin-top:0">UPI Payments &amp; Approval</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">UPI Payments &amp; Approval</h3><button class="btn bad" id="clearAllSubsBtn" type="button">&#9888;&#65039; Clear All Students / Subscriptions</button></div>
     <div style="overflow-x:auto">
       <table>
         <thead><tr><th>Student</th><th>Mobile / Email</th><th>Plan &amp; Amt</th><th>UTR</th><th>Status</th><th>Action</th></tr></thead>
@@ -603,7 +603,7 @@
               "<td>"+esc(s.plan)+"<br><b>&#8377;"+esc(s.amount)+"</b></td>"+
               "<td><code>"+esc(s.utr)+"</code></td>"+
               "<td><span class='badge "+bCls+"'>"+esc(st)+"</span>"+(s.deviceId?"<br><small style='color:#059669'>📱 "+esc(s.deviceId.slice(0,10))+"…</small>":"<br><small style='color:#94a3b8'>🔓 Unbound</small>")+(s.expiry?"<br><small style='color:"+(new Date(s.expiry).getTime()<Date.now()?"#dc2626":"#4f46e5")+"'>⏳ "+new Date(s.expiry).toLocaleDateString("en-IN")+"</small>":"")+"</td>"+
-              "<td><button class='btn ok' data-act='APPROVED' data-r='"+s.row+"'>Approve</button> <button class='btn bad' data-act='REJECTED' data-r='"+s.row+"'>Reject</button>"+(s.deviceId?" <button class='btn' style='background:#f59e0b;color:#fff' data-reset-dev='"+s.row+"'>Reset Device</button>":"")+" <button class='btn' style='background:#4338ca;color:#fff' data-ext-exp='"+s.row+"'>Set Days</button></td></tr>";
+              "<td><button class='btn ok' data-act='APPROVED' data-r='"+s.row+"'>Approve</button> <button class='btn bad' data-act='REJECTED' data-r='"+s.row+"'>Reject</button>"+(s.deviceId?" <button class='btn' style='background:#f59e0b;color:#fff' data-reset-dev='"+s.row+"'>Reset Device</button>":"")+" <button class='btn' style='background:#4338ca;color:#fff' data-ext-exp='"+s.row+"'>Set Days</button> <button class='btn bad' data-del-sub='"+s.row+"'>Remove</button></td></tr>";
       }
       $("kRevenue").textContent = "₹" + rev;
       $("tbSubs").innerHTML = sh || "<tr><td colspan='6'>No payments yet.</td></tr>";
@@ -621,6 +621,14 @@
           var dStr = prompt("Aaj se kitne din ka validity dena hai? (30 = 1 Month, 365 = 1 Year)", "30");
           var dNum = Number(dStr || 0);
           if(dNum > 0) postAction({action:"extend_sub_expiry", row:row, days:dNum}).then(function(){ toast("Validity updated to "+dNum+" days!"); setTimeout(loadData, 1000); });
+        });
+      }
+      var dbs = $("tbSubs").querySelectorAll("button[data-del-sub]");
+      for(var dj=0;dj<dbs.length;dj++){
+        dbs[dj].addEventListener("click", function(){
+          var row = +this.getAttribute("data-del-sub");
+          if(!confirm("Kya aap is student ko hatana chahte hain? Hatate hi unka PRO subscription khatam ho jayega.")) return;
+          postAction({action:"delete_sub", row:row}).then(function(){ toast("Student removed! Unka PRO band ho gaya hai."); setTimeout(loadData, 1000); });
         });
       }
       var rbs = $("tbSubs").querySelectorAll("button[data-reset-dev]");
@@ -836,5 +844,26 @@
 
 })();
 </script>
+
+<div id="clearSafetyModal" style="position:fixed;inset:0;z-index:999;background:rgba(15,23,42,.65);display:none;align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(420px,100%);background:var(--card,#fff);color:var(--ink,#1a2233);border-radius:16px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.35);border:1px solid var(--line,#dde3f0)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <b style="font-size:16px;color:#dc2626">&#9888;&#65039; Security Confirmation: Clear All</b>
+      <button type="button" id="clrModalClose" class="btn" style="padding:4px 10px">&times;</button>
+    </div>
+    <p style="font-size:13px;line-height:1.5;color:var(--ink2,#5b6685);margin:0 0 12px">
+      Isse sabhi students ka <b>PRO Subscription aur Device Lock turant khatam</b> ho jayega. Baad mein jo student dubara payment karega aur aap Approve karenge, uske mobile/computer mein phir se PRO chal jayega.
+    </p>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:12px;cursor:pointer">
+      <input type="checkbox" id="clrAlsoStudents" checked> Registered Students &amp; Installs list bhi clear karein
+    </label>
+    <div class="fgrp"><label>1. Admin PIN daalein</label><input type="password" id="clrPinInput" placeholder="Admin PIN"></div>
+    <div class="fgrp"><label>2. Confirm karne ke liye <b>CLEAR ALL</b> type karein</label><input type="text" id="clrWordInput" placeholder="CLEAR ALL"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button type="button" id="clrCancelBtn" class="btn" style="flex:1">Cancel</button>
+      <button type="button" id="clrConfirmBtn" class="btn bad" style="flex:1">&#128465;&#65039; Confirm Clear All</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

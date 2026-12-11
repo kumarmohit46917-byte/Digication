@@ -223,6 +223,47 @@ function doPost(e) {
       subE.getRange(rowE, 12).setValue(newExp);
     }
   }
+  else if (act === "delete_sub") {
+    var subD = ss.getSheetByName("Subscriptions");
+    var rowD = Number(data.row || 0);
+    if (subD && rowD >= 2 && rowD <= subD.getLastRow()) {
+      subD.deleteRow(rowD);
+    }
+  }
+  else if (act === "clear_all_subs") {
+    var subAll = ss.getSheetByName("Subscriptions");
+    if (subAll && subAll.getLastRow() >= 2) {
+      var sRows = subAll.getDataRange().getValues();
+      for (var r = sRows.length; r >= 2; r--) {
+        var rApp = String(sRows[r - 1][9] || "DIGICATION-12");
+        if (appId === "ALL" || rApp === appId || (!sRows[r - 1][9] && appId === "DIGICATION-12")) {
+          subAll.deleteRow(r);
+        }
+      }
+    }
+    if (data.clearStudents === true) {
+      var stuAll = ss.getSheetByName("Students");
+      if (stuAll && stuAll.getLastRow() >= 2) {
+        var stRows = stuAll.getDataRange().getValues();
+        for (var sr = stRows.length; sr >= 2; sr--) {
+          var stApp = String(stRows[sr - 1][8] || "DIGICATION-12");
+          if (appId === "ALL" || stApp === appId || (!stRows[sr - 1][8] && appId === "DIGICATION-12")) {
+            stuAll.deleteRow(sr);
+          }
+        }
+      }
+      var insAll = ss.getSheetByName("Installs");
+      if (insAll && insAll.getLastRow() >= 2) {
+        var inRows = insAll.getDataRange().getValues();
+        for (var ir = inRows.length; ir >= 2; ir--) {
+          var inApp = String(inRows[ir - 1][1] || "DIGICATION-12");
+          if (appId === "ALL" || inApp === appId || (!inRows[ir - 1][1] && appId === "DIGICATION-12")) {
+            insAll.deleteRow(ir);
+          }
+        }
+      }
+    }
+  }
   else if (act === "reset_sub_device") {
     var subR = ss.getSheetByName("Subscriptions");
     var rowR = Number(data.row || 0);
