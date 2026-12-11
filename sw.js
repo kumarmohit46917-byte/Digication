@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digication-v5.26';
+const CACHE_NAME = 'digication-v5.27';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './admin.html', './admin-manifest.json', './admin-icon-192.png', './admin-icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));

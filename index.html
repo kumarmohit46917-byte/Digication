@@ -3164,7 +3164,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
           <span>UPI ID: <b id="upUpiTxt">Not Configured</b></span>
           <button type="button" class="up-btn-sm" id="upCopyUpi">&#128203; Copy UPI</button>
         </div>
-        <div style="font-size:11.5px;color:#4b5563">GPay, PhonePe, Paytm ya BHIM se QR scan karke pay karein</div>
+        <div style="font-size:11.5px;color:#4b5563;line-height:1.45"><b>Doosre phone se QR scan karein</b> ya neeche <b>UPI ID Copy</b> karke PhonePe / GPay / Paytm mein <b>To UPI ID</b> se pay karein (0% fail rate).</div>
       </div>
 
       <a class="up-btn-upi" id="upUpiDeepLink" href="#">&#128179; Pay &#8377;49 via UPI App</a>
@@ -3513,19 +3513,17 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
   function refreshSubQr(){
     var cfg = getCfg();
     var hasUpi = cfg.upiId && cfg.upiId !== "YOUR_UPI_ID@upi";
-    if(hasUpi){
-      var upiStr = "upi://pay?pa=" + encodeURIComponent(cfg.upiId) + "&pn=" + encodeURIComponent(cfg.upiName) + "&am=" + Number(selAmt).toFixed(2) + "&cu=INR&tn=" + encodeURIComponent("DIGICATION PRO " + selAmt);
-      $("upUpiTxt").textContent = cfg.upiId + " · ₹" + selAmt + " Fixed";
-      $("upCopyUpi").style.display = "";
-      $("upUpiDeepLink").style.display = "inline-flex";
-      $("upUpiDeepLink").href = upiStr;
-      $("upUpiDeepLink").innerHTML = "&#128179; Pay &#8377;" + selAmt + " via UPI App";
-      $("upQrImg").src = makeQrDataUrl(upiStr, selAmt, cfg.upiName);
-    } else {
-      $("upUpiTxt").textContent = "Scan PhonePe QR (Vimla Devi) · ₹" + selAmt;
-      $("upCopyUpi").style.display = "none";
-      $("upUpiDeepLink").style.display = "none";
+    var upiClean = hasUpi ? cfg.upiId : "8757895996-3@ybl";
+    $("upUpiTxt").textContent = upiClean + " · ₹" + selAmt;
+    $("upCopyUpi").style.display = "";
+    $("upUpiDeepLink").style.display = "inline-flex";
+    $("upUpiDeepLink").href = "#";
+    $("upUpiDeepLink").innerHTML = "&#128203; Copy UPI ID &amp; Pay &#8377;" + selAmt + " in PhonePe / GPay";
+    if(!hasUpi || upiClean === "8757895996-3@ybl"){
       $("upQrImg").src = OWNER_QR_IMG;
+    } else {
+      var upiSimple = "upi://pay?pa=" + encodeURIComponent(upiClean) + "&pn=" + encodeURIComponent(cfg.upiName || "DIGICATION");
+      $("upQrImg").src = makeQrDataUrl(upiSimple, selAmt, cfg.upiName);
     }
   }
   function showSubMsg(type, txt){
@@ -3553,6 +3551,14 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       refreshSubQr();
     });
   }
+  $("upUpiDeepLink").addEventListener("click", function(ev){
+    ev.preventDefault();
+    var cfg = getCfg();
+    var u = (cfg.upiId && cfg.upiId !== "YOUR_UPI_ID@upi") ? cfg.upiId : "8757895996-3@ybl";
+    if(navigator.clipboard) navigator.clipboard.writeText(u).catch(function(){});
+    showSubMsg("ok", "✅ UPI ID (" + u + ") copy ho gaya! Ab PhonePe / GPay / Paytm kholkar 'To UPI ID' par ₹" + selAmt + " pay karein aur neeche 12-digit UTR daalein.");
+    showToast("UPI ID Copied: " + u);
+  });
   $("upCopyUpi").addEventListener("click", function(){
     var cfg = getCfg();
     if(navigator.clipboard) navigator.clipboard.writeText(cfg.upiId).catch(function(){});
