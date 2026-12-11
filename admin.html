@@ -499,6 +499,27 @@
   renderLockUi();
 
 
+
+  if($("clearAllSubsBtn")) $("clearAllSubsBtn").addEventListener("click", function(){
+    $("clrPinInput").value = "";
+    $("clrWordInput").value = "";
+    $("clearSafetyModal").style.display = "flex";
+  });
+  function closeClrModal(){ $("clearSafetyModal").style.display = "none"; }
+  if($("clrModalClose")) $("clrModalClose").addEventListener("click", closeClrModal);
+  if($("clrCancelBtn")) $("clrCancelBtn").addEventListener("click", closeClrModal);
+  if($("clrConfirmBtn")) $("clrConfirmBtn").addEventListener("click", function(){
+    var pinIn = ($("clrPinInput").value||"").trim();
+    var curPin = localStorage.getItem("dig_adm_pin") || "2026";
+    if(pinIn !== curPin){ toast("❌ Galat Admin PIN!"); return; }
+    if(($("clrWordInput").value||"").trim() !== "CLEAR ALL"){ toast("❌ Box me exact CLEAR ALL type karein!"); return; }
+    var alsoStu = $("clrAlsoStudents").checked;
+    closeClrModal();
+    postAction({action:"clear_all_subs", clearStudents: alsoStu}).then(function(){
+      toast("✅ Sabhi students ka subscription clear ho gaya! Dubara lene par phir se PRO chalega.");
+      setTimeout(loadData, 1200);
+    });
+  });
   $("grantProBtn").addEventListener("click", function(){
     var nm = ($("vipName").value||"").trim() || "Friend VIP";
     var ph = ($("vipPhone").value||"").trim();
