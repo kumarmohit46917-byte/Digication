@@ -116,6 +116,7 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div class="fgrp"><label>UPI ID</label><input type="text" id="prUpiId" value="8757895996-3@ybl"></div>
           <div class="fgrp"><label>UPI Name</label><input type="text" id="prUpiName" value="Vimla Devi"></div>
+          <div class="fgrp"><label>Merchant Code (mc, optional)</label><input type="text" id="prUpiMc" placeholder="e.g. 8299"></div>
         </div>
         <button class="btn pri" id="savePricingBtn" style="width:100%">&#128190; Save Price &amp; UPI to App</button>
       </div>
@@ -543,7 +544,8 @@
       monthlyPrice: Math.max(1, Number($("prMonthly").value||49)),
       yearlyPrice: Math.max(1, Number($("prYearly").value||149)),
       upiId: ($("prUpiId").value||"").trim() || "8757895996-3@ybl",
-      upiName: ($("prUpiName").value||"").trim() || "Vimla Devi"
+      upiName: ($("prUpiName").value||"").trim() || "Vimla Devi",
+      upiMc: ($("prUpiMc") ? ($("prUpiMc").value||"").trim() : "")
     };
     postAction({action:"save_pricing", pricing:pr}).then(function(){
       toast("💰 Price & UPI Updated in Live App!"); setTimeout(loadData, 900);

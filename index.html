@@ -3167,7 +3167,18 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
         <div style="font-size:11.5px;color:#4b5563;line-height:1.45"><b>Doosre phone se QR scan karein</b> ya neeche <b>UPI ID Copy</b> karke PhonePe / GPay / Paytm mein <b>To UPI ID</b> se pay karein (0% fail rate).</div>
       </div>
 
-      <a class="up-btn-upi" id="upUpiDeepLink" href="#">&#128179; Pay &#8377;49 via UPI App</a>
+      <div id="upUpiChooser" style="margin:10px 0 4px;padding:12px;border-radius:14px;background:#f8fafc;border:1.5px solid #cbd5e1">
+        <div style="font-size:12px;font-weight:800;color:#1e293b;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between">
+          <span>&#9889; Direct Pay <span id="upChooserAmt">&#8377;49</span> (App Chunein)</span>
+          <span style="font-size:10.5px;font-weight:700;color:#4f46e5;background:#eef2ff;padding:2px 7px;border-radius:999px">Locked Amount</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <a id="upPayPhonePe" href="#" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:10px;background:#5f259f;color:#fff;font-weight:800;font-size:12.5px;text-decoration:none">&#128156; PhonePe</a>
+          <a id="upPayGPay" href="#" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:10px;background:#1a73e8;color:#fff;font-weight:800;font-size:12.5px;text-decoration:none">&#128309; Google Pay</a>
+          <a id="upPayPaytm" href="#" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:10px;background:#00baf2;color:#fff;font-weight:800;font-size:12.5px;text-decoration:none">&#128179; Paytm</a>
+          <a id="upUpiDeepLink" href="#" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:10px;background:#059669;color:#fff;font-weight:800;font-size:12.5px;text-decoration:none">&#128241; Other UPI</a>
+        </div>
+      </div>
 
       <div class="up-fgrp" style="margin-top:8px">
         <label>Payment ke baad 12-digit UTR / Transaction ID daalein</label>
@@ -3232,6 +3243,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     scriptUrl: "https://script.google.com/macros/s/AKfycbw1m1G8Dyd8jNMk_BqqtFrCZQInDtyyaW4ZA-8-_SYWrttT9qBQfY56z_iGL5Agp_gk/exec",
     upiId: "8757895996-3@ybl",
     upiName: "Vimla Devi",
+    upiMc: "",
     plans: {
       monthly: {name: "Monthly PRO", price: 49},
       board: {name: "Board Exam Full Pass", price: 149}
@@ -3242,7 +3254,8 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     return {
       scriptUrl: (ov && ov.scriptUrl) ? ov.scriptUrl : APP_CFG.scriptUrl,
       upiId: (ov && ov.upiId) ? ov.upiId : APP_CFG.upiId,
-      upiName: (ov && ov.upiName) ? ov.upiName : APP_CFG.upiName
+      upiName: (ov && ov.upiName) ? ov.upiName : APP_CFG.upiName,
+      upiMc: (ov && ov.upiMc !== undefined) ? ov.upiMc : (APP_CFG.upiMc || "")
     };
   }
   function getDeviceId(){
@@ -3506,24 +3519,42 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     }
     if(p.upiId) APP_CFG.upiId = p.upiId;
     if(p.upiName) APP_CFG.upiName = p.upiName;
+    if(p.upiMc !== undefined) APP_CFG.upiMc = String(p.upiMc || "").trim();
     if($("upSubModal") && $("upSubModal").classList.contains("on")) refreshSubQr();
   }
   applyPricingCfg();
 
-  function refreshSubQr(){
+  function buildUpiQuery(){
     var cfg = getCfg();
     var hasUpi = cfg.upiId && cfg.upiId !== "YOUR_UPI_ID@upi";
     var upiClean = hasUpi ? cfg.upiId : "8757895996-3@ybl";
-    $("upUpiTxt").textContent = upiClean + " · ₹" + selAmt;
+    var q = "pa=" + encodeURIComponent(upiClean)
+      + "&pn=" + encodeURIComponent(cfg.upiName || "DIGICATION")
+      + "&am=" + encodeURIComponent(String(selAmt))
+      + "&cu=INR"
+      + "&tn=" + encodeURIComponent("DIGICATION PRO " + selAmt);
+    if(cfg.upiMc && String(cfg.upiMc).trim()){
+      q += "&mc=" + encodeURIComponent(String(cfg.upiMc).trim());
+    }
+    return { q: q, upiClean: upiClean, hasUpi: hasUpi, cfg: cfg };
+  }
+  function refreshSubQr(){
+    var u = buildUpiQuery();
+    $("upUpiTxt").textContent = u.upiClean + " · ₹" + selAmt;
     $("upCopyUpi").style.display = "";
-    $("upUpiDeepLink").style.display = "inline-flex";
-    $("upUpiDeepLink").href = "#";
-    $("upUpiDeepLink").innerHTML = "&#128203; Copy UPI ID &amp; Pay &#8377;" + selAmt + " in PhonePe / GPay";
-    if(!hasUpi || upiClean === "8757895996-3@ybl"){
+    if($("upChooserAmt")) $("upChooserAmt").textContent = "₹" + selAmt;
+    if($("upPayPhonePe")) $("upPayPhonePe").href = "phonepe://pay?" + u.q;
+    if($("upPayGPay")) $("upPayGPay").href = "tez://upi/pay?" + u.q;
+    if($("upPayPaytm")) $("upPayPaytm").href = "paytmmp://pay?" + u.q;
+    if($("upUpiDeepLink")){
+      $("upUpiDeepLink").style.display = "flex";
+      $("upUpiDeepLink").href = "upi://pay?" + u.q;
+      $("upUpiDeepLink").innerHTML = "&#128241; Other UPI";
+    }
+    if((!u.hasUpi || u.upiClean === "8757895996-3@ybl") && !(u.cfg.upiMc && String(u.cfg.upiMc).trim())){
       $("upQrImg").src = OWNER_QR_IMG;
     } else {
-      var upiSimple = "upi://pay?pa=" + encodeURIComponent(upiClean) + "&pn=" + encodeURIComponent(cfg.upiName || "DIGICATION");
-      $("upQrImg").src = makeQrDataUrl(upiSimple, selAmt, cfg.upiName);
+      $("upQrImg").src = makeQrDataUrl("upi://pay?" + u.q, selAmt, u.cfg.upiName);
     }
   }
   function showSubMsg(type, txt){
@@ -3551,13 +3582,12 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       refreshSubQr();
     });
   }
-  $("upUpiDeepLink").addEventListener("click", function(ev){
-    ev.preventDefault();
-    var cfg = getCfg();
-    var u = (cfg.upiId && cfg.upiId !== "YOUR_UPI_ID@upi") ? cfg.upiId : "8757895996-3@ybl";
-    if(navigator.clipboard) navigator.clipboard.writeText(u).catch(function(){});
-    showSubMsg("ok", "✅ UPI ID (" + u + ") copy ho gaya! Ab PhonePe / GPay / Paytm kholkar 'To UPI ID' par ₹" + selAmt + " pay karein aur neeche 12-digit UTR daalein.");
-    showToast("UPI ID Copied: " + u);
+  ["upPayPhonePe","upPayGPay","upPayPaytm","upUpiDeepLink"].forEach(function(id){
+    var el = $(id);
+    if(!el) return;
+    el.addEventListener("click", function(){
+      showSubMsg("info", "App khul raha hai — ₹" + selAmt + " pay karne ke baad neeche 12-digit UTR daalkar Submit karein.");
+    });
   });
   $("upCopyUpi").addEventListener("click", function(){
     var cfg = getCfg();
