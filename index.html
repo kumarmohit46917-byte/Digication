@@ -3535,9 +3535,11 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
   }
   window.__digOpenSub = openSubModal;
   function openSubModal(){
+    applyPricingCfg();
     refreshSubQr();
     $("upSubMsg").className = "up-msg";
     $("upSubModal").classList.add("on");
+    if(window.__digSyncLive) window.__digSyncLive(function(){ refreshSubQr(); });
   }
   $("upProTopBtn").addEventListener("click", openSubModal);
   $("upCloseSub").addEventListener("click", function(){ $("upSubModal").classList.remove("on"); });
@@ -5479,20 +5481,26 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
   try{
     var cfgAuto = getCfg();
     if(cfgAuto.scriptUrl){
-      fetch(cfgAuto.scriptUrl + "?action=get_locks&app=DIGICATION-12")
+      window.__digSyncLive = function(cb){
+      var c = getCfg();
+      if(!c.scriptUrl) return;
+      fetch(c.scriptUrl + "?action=get_locks&app=DIGICATION-12&_t=" + Date.now())
         .then(function(r){ return r.json(); })
         .then(function(d){
           if(d && d.locks){
             window.__digLocks = Object.assign({}, DEFAULT_LOCKS, d.locks);
             try{ localStorage.setItem("dig_locks_cfg", JSON.stringify(window.__digLocks)); }catch(e){}
             if(typeof renderChapterList==="function") renderChapterList();
-            renderWDrawer();
+            if(typeof renderWDrawer==="function") renderWDrawer();
           }
           if(d && d.pricing){
             try{ localStorage.setItem("dig_pricing_cfg", JSON.stringify(d.pricing)); }catch(e){}
-            applyPricingCfg(d.pricing);
+            if(typeof applyPricingCfg==="function") applyPricingCfg(d.pricing);
           }
+          if(cb) cb(d);
         }).catch(function(){});
+    };
+    window.__digSyncLive();
       if(!isPro() && prof && (prof.phone || prof.email)){
         fetch(cfgAuto.scriptUrl + "?action=check_pro&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||""))
           .then(function(r){ return r.json(); })

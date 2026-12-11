@@ -46,7 +46,7 @@
   #lockScreen{position:fixed;inset:0;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
   .lock-box{background:#1e293b;padding:22px;border-radius:18px;width:100%;max-width:340px;text-align:center}
   .lock-box input{width:100%;padding:11px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px;text-align:center;margin:12px 0}
-  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;display:none;z-index:80}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;display:none;z-index:1200}
 
   .lock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;margin:10px 0}
   .lock-pill{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f8fafc;text-align:left}
@@ -503,18 +503,24 @@
   if($("clearAllSubsBtn")) $("clearAllSubsBtn").addEventListener("click", function(){
     $("clrPinInput").value = "";
     $("clrWordInput").value = "";
+    if($("clrErrMsg")) $("clrErrMsg").style.display = "none";
     $("clearSafetyModal").style.display = "flex";
   });
   function closeClrModal(){ $("clearSafetyModal").style.display = "none"; }
+  function showClrErr(msg){
+    if($("clrErrMsg")){ $("clrErrMsg").textContent = msg; $("clrErrMsg").style.display = "block"; }
+    toast(msg);
+  }
   if($("clrModalClose")) $("clrModalClose").addEventListener("click", closeClrModal);
   if($("clrCancelBtn")) $("clrCancelBtn").addEventListener("click", closeClrModal);
   if($("clrConfirmBtn")) $("clrConfirmBtn").addEventListener("click", function(){
     var pinIn = ($("clrPinInput").value||"").trim();
-    var curPin = localStorage.getItem("dig_adm_pin") || "2026";
-    if(pinIn !== curPin){ toast("❌ Galat Admin PIN!"); return; }
-    if(($("clrWordInput").value||"").trim() !== "CLEAR ALL"){ toast("❌ Box me exact CLEAR ALL type karein!"); return; }
+    var curPin = String((cfg && cfg.pin) || pin || "2026").trim();
+    if(pinIn !== curPin){ showClrErr("❌ Galat Admin PIN! Wahi PIN daalein jisse aapne Admin khola hai."); return; }
+    if(($("clrWordInput").value||"").trim().toUpperCase() !== "CLEAR ALL"){ showClrErr("❌ Box me CLEAR ALL type karein!"); return; }
     var alsoStu = $("clrAlsoStudents").checked;
     closeClrModal();
+    toast("⏳ Clearing all subscriptions...");
     postAction({action:"clear_all_subs", clearStudents: alsoStu}).then(function(){
       toast("✅ Sabhi students ka subscription clear ho gaya! Dubara lene par phir se PRO chalega.");
       setTimeout(loadData, 1200);
@@ -540,7 +546,7 @@
       upiName: ($("prUpiName").value||"").trim() || "Vimla Devi"
     };
     postAction({action:"save_pricing", pricing:pr}).then(function(){
-      toast("💰 Price & UPI Updated in Live App!");
+      toast("💰 Price & UPI Updated in Live App!"); setTimeout(loadData, 900);
     });
   });
 
@@ -607,7 +613,7 @@
   function loadData(){
     if(!cfg.url){ toast("Setup tab me Google Apps Script URL daalein"); return; }
     toast("Loading live data...");
-    fetch(cfg.url + "?action=admin_dashboard&app=" + encodeURIComponent(activeApp)).then(function(r){ return r.json(); }).then(function(d){
+    fetch(cfg.url + "?action=admin_dashboard&app=" + encodeURIComponent(activeApp) + "&_t=" + Date.now()).then(function(r){ return r.json(); }).then(function(d){
       if(Array.isArray(d.apps) && d.apps.length){ appsList = d.apps; renderAppsUi(); }
       $("kInstalls").textContent = d.installs || 0;
       allStudents = d.students || [];
@@ -880,6 +886,7 @@
     </label>
     <div class="fgrp"><label>1. Admin PIN daalein</label><input type="password" id="clrPinInput" placeholder="Admin PIN"></div>
     <div class="fgrp"><label>2. Confirm karne ke liye <b>CLEAR ALL</b> type karein</label><input type="text" id="clrWordInput" placeholder="CLEAR ALL"></div>
+    <div id="clrErrMsg" style="display:none;color:#dc2626;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:700;margin-top:8px"></div>
     <div style="display:flex;gap:8px;margin-top:12px">
       <button type="button" id="clrCancelBtn" class="btn" style="flex:1">Cancel</button>
       <button type="button" id="clrConfirmBtn" class="btn bad" style="flex:1">&#128465;&#65039; Confirm Clear All</button>
