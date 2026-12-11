@@ -1,4 +1,5 @@
 // DIGICATION — Multi-App Master Backend (Google Sheets + Apps Script)
+// v5.21: 6-Digit Email OTP + Strict Phone+Email Match + 1-Device Lock + Monthly/Yearly Expiry
 // Paste in Apps Script -> Deploy -> Manage deployments -> Edit -> New version -> Deploy.
 
 function getOrMakeSheet(ss, name, headers) {
@@ -8,6 +9,97 @@ function getOrMakeSheet(ss, name, headers) {
     sh.appendRow(headers);
   }
   return sh;
+}
+
+function ensureSubHeaders(sub) {
+  if (!sub) return;
+  if (!sub.getRange(1, 11).getValue()) sub.getRange(1, 11).setValue("DeviceId");
+  if (!sub.getRange(1, 12).getValue()) sub.getRange(1, 12).setValue("ExpiryDate");
+}
+
+function normPhone(p) {
+  var d = String(p || "").replace(/\D/g, "");
+  return d.length > 10 ? d.slice(-10) : d;
+}
+
+function normEmail(e) {
+  return String(e || "").trim().toLowerCase();
+}
+
+function inferDaysFromPlan(plan, customDays) {
+  var d = Number(customDays || 0);
+  if (d > 0) return d;
+  var p = String(plan || "").toLowerCase();
+  if (p.indexOf("lifetime") !== -1) return 3650;
+  if (p.indexOf("year") !== -1 || p.indexOf("annual") !== -1 || p.indexOf("board") !== -1 || p.indexOf("365") !== -1) return 365;
+  if (p.indexOf("6 month") !== -1 || p.indexOf("half") !== -1 || p.indexOf("180") !== -1) return 180;
+  if (p.indexOf("3 month") !== -1 || p.indexOf("quarter") !== -1 || p.indexOf("90") !== -1) return 90;
+  if (p.indexOf("7 day") !== -1 || p.indexOf("trial") !== -1) return 7;
+  return 30;
+}
+
+function calcExpiryIso(plan, customDays) {
+  var days = inferDaysFromPlan(plan, customDays);
+  var dt = new Date(Date.now() + days * 86400000);
+  return dt.toISOString();
+}
+
+function isRowExpired(expiryVal) {
+  var s = String(expiryVal || "").trim();
+  if (!s) return false;
+  var t = new Date(s).getTime();
+  if (isNaN(t)) return false;
+  return Date.now() > t;
+}
+
+function maskEmail(em) {
+  var parts = String(em || "").split("@");
+  if (parts.length !== 2) return em;
+  var u = parts[0];
+  var show = u.length <= 2 ? u[0] + "*" : u.slice(0, 2) + "***";
+  return show + "@" + parts[1];
+}
+
+function findMatchingSub(ss, appId, phone, email) {
+  var sub = ss.getSheetByName("Subscriptions");
+  if (!sub) return { sub: null, foundRejected: false, foundPending: false, rowIdx: -1, row: null };
+  var pIn = normPhone(phone);
+  var eIn = normEmail(email);
+  var rows = sub.getDataRange().getValues();
+  var foundRejected = false;
+  var foundPending = false;
+  var expiredRow = null;
+
+  for (var i = rows.length - 1; i >= 1; i--) {
+    var rPhone = normPhone(rows[i][2]);
+    var rEmail = normEmail(rows[i][3]);
+    var rStatus = String(rows[i][8] || "").trim().toUpperCase();
+    var rApp = String(rows[i][9] || "DIGICATION-12").trim();
+    var appMatch = (rApp === "ALL" || rApp === appId || (!rows[i][9] && appId === "DIGICATION-12"));
+    if (!appMatch) continue;
+
+    // STRICT MATCH: if row has both phone & email, BOTH must match!
+    var userMatch = false;
+    if (rPhone && rEmail) {
+      userMatch = (pIn === rPhone && eIn === rEmail);
+    } else if (rPhone) {
+      userMatch = (pIn && pIn === rPhone);
+    } else if (rEmail) {
+      userMatch = (eIn && eIn === rEmail);
+    }
+    if (!userMatch) continue;
+
+    if (rStatus === "REJECTED") { foundRejected = true; continue; }
+    if (rStatus === "PENDING") { foundPending = true; continue; }
+    if (rStatus === "APPROVED") {
+      if (isRowExpired(rows[i][11])) {
+        expiredRow = { rowIdx: i + 1, row: rows[i] };
+        continue;
+      }
+      return { sub: sub, rowIdx: i + 1, row: rows[i], foundRejected: false, foundPending: false, expiredRow: null };
+    }
+  }
+  return { sub: sub, rowIdx: -1, row: null, foundRejected: foundRejected, foundPending: foundPending, expiredRow: expiredRow };
 }
 
 function getSettingJson(ss, key) {
@@ -98,20 +190,37 @@ function doPost(e) {
     ins.appendRow([now, appId, data.platform || "", data.ua || ""]);
   }
   else if (act === "submit_utr") {
-    var sub = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId"]);
-    if (!sub.getRange(1, 11).getValue()) sub.getRange(1, 11).setValue("DeviceId");
-    sub.appendRow([now, data.name || "", data.phone || "", data.email || "", data.school || "", data.plan || "", data.amount || "", data.utr || "", "PENDING", appId, data.deviceId || ""]);
+    var sub = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId", "ExpiryDate"]);
+    ensureSubHeaders(sub);
+    sub.appendRow([now, data.name || "", data.phone || "", data.email || "", data.school || "", data.plan || "", data.amount || "", data.utr || "", "PENDING", appId, data.deviceId || "", ""]);
   }
   else if (act === "grant_free_pro") {
-    var subF = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId"]);
-    if (!subF.getRange(1, 11).getValue()) subF.getRange(1, 11).setValue("DeviceId");
-    subF.appendRow([now, data.name || "Friend VIP", data.phone || "", data.email || "", "Owner VIP", data.plan || "Friend Free PRO", 0, "FREE-OWNER", "APPROVED", appId, ""]);
+    var subF = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId", "ExpiryDate"]);
+    ensureSubHeaders(subF);
+    var expF = calcExpiryIso(data.plan || "Friend Free PRO", data.days || 30);
+    subF.appendRow([now, data.name || "Friend VIP", data.phone || "", data.email || "", "Owner VIP", data.plan || "Friend Free PRO", 0, "FREE-OWNER", "APPROVED", appId, "", expF]);
   }
   else if (act === "set_sub_status") {
     var sub2 = ss.getSheetByName("Subscriptions");
     var rowIdx = Number(data.row || 0);
     if (sub2 && rowIdx >= 2 && rowIdx <= sub2.getLastRow()) {
-      sub2.getRange(rowIdx, 9).setValue(data.status || "APPROVED");
+      ensureSubHeaders(sub2);
+      var stVal = data.status || "APPROVED";
+      sub2.getRange(rowIdx, 9).setValue(stVal);
+      if (stVal === "APPROVED") {
+        var planStr = String(sub2.getRange(rowIdx, 6).getValue() || "");
+        var expVal = calcExpiryIso(planStr, data.days || 0);
+        sub2.getRange(rowIdx, 12).setValue(expVal);
+      }
+    }
+  }
+  else if (act === "extend_sub_expiry") {
+    var subE = ss.getSheetByName("Subscriptions");
+    var rowE = Number(data.row || 0);
+    if (subE && rowE >= 2 && rowE <= subE.getLastRow()) {
+      ensureSubHeaders(subE);
+      var newExp = calcExpiryIso("", Number(data.days || 30));
+      subE.getRange(rowE, 12).setValue(newExp);
     }
   }
   else if (act === "reset_sub_device") {
@@ -181,38 +290,97 @@ function doGet(e) {
   var action = e.parameter.action || "";
   var appId = e.parameter.app || "DIGICATION-12";
 
-  if (action === "check_pro") {
+  if (action === "send_pro_otp") {
     var phone = (e.parameter.phone || "").trim();
     var email = (e.parameter.email || "").trim().toLowerCase();
     var devId = (e.parameter.deviceId || "").trim();
-    var sub = ss.getSheetByName("Subscriptions");
-    var foundRejected = false;
-    if (sub) {
-      var rows = sub.getDataRange().getValues();
-      for (var i = 1; i < rows.length; i++) {
-        var rPhone = String(rows[i][2] || "").trim();
-        var rEmail = String(rows[i][3] || "").trim().toLowerCase();
-        var rStatus = String(rows[i][8] || "").trim().toUpperCase();
-        var rApp = String(rows[i][9] || "DIGICATION-12").trim();
-        var appMatch = (rApp === "ALL" || rApp === appId || (!rows[i][9] && appId === "DIGICATION-12"));
-        var userMatch = ((phone && rPhone === phone) || (email && rEmail === email));
-        if (!appMatch || !userMatch) continue;
-        if (rStatus === "REJECTED") { foundRejected = true; continue; }
-        if (rStatus === "APPROVED") {
-          var boundDev = String(rows[i][10] || "").trim();
-          if (!boundDev && devId) {
-            if (!sub.getRange(1, 11).getValue()) sub.getRange(1, 11).setValue("DeviceId");
-            sub.getRange(i + 1, 11).setValue(devId);
-            return ContentService.createTextOutput(JSON.stringify({pro: true, plan: rows[i][5] || "PRO", bound: true})).setMimeType(ContentService.MimeType.JSON);
-          }
-          if (boundDev && devId && boundDev !== devId) {
-            return ContentService.createTextOutput(JSON.stringify({pro: false, blocked: true, reason: "device_mismatch"})).setMimeType(ContentService.MimeType.JSON);
-          }
-          return ContentService.createTextOutput(JSON.stringify({pro: true, plan: rows[i][5] || "PRO"})).setMimeType(ContentService.MimeType.JSON);
-        }
-      }
+    var res = findMatchingSub(ss, appId, phone, email);
+    if (res.expiredRow) {
+      return ContentService.createTextOutput(JSON.stringify({ok: false, expired: true, expiry: res.expiredRow.row[11]})).setMimeType(ContentService.MimeType.JSON);
     }
-    return ContentService.createTextOutput(JSON.stringify({pro: false, revoked: foundRejected})).setMimeType(ContentService.MimeType.JSON);
+    if (!res.row) {
+      return ContentService.createTextOutput(JSON.stringify({ok: false, revoked: res.foundRejected, pending: res.foundPending})).setMimeType(ContentService.MimeType.JSON);
+    }
+    var boundDev = String(res.row[10] || "").trim();
+    if (boundDev && devId && boundDev !== devId) {
+      return ContentService.createTextOutput(JSON.stringify({ok: false, blocked: true, reason: "device_mismatch"})).setMimeType(ContentService.MimeType.JSON);
+    }
+    var targetEmail = normEmail(res.row[3]) || email;
+    if (!targetEmail || targetEmail.indexOf("@") === -1) {
+      return ContentService.createTextOutput(JSON.stringify({ok: false, no_email: true})).setMimeType(ContentService.MimeType.JSON);
+    }
+    var otp = String(Math.floor(100000 + Math.random() * 900000));
+    var cacheKey = "dig_otp_" + res.rowIdx + "_" + (devId || "nodev");
+    CacheService.getScriptCache().put(cacheKey, otp, 600);
+    try {
+      MailApp.sendEmail({
+        to: targetEmail,
+        subject: "DIGICATION PRO Verification OTP: " + otp,
+        body: "Namaste " + (res.row[1] || "Student") + ",\n\nAapka DIGICATION PRO 6-digit OTP hai: " + otp + "\n\nYe OTP 10 minute tak valid hai. Kripya kisi ke saath share na karein — ek subscription sirf 1 device par chalta hai.\n\nTeam DIGICATION"
+      });
+    } catch (mailErr) {
+      return ContentService.createTextOutput(JSON.stringify({ok: false, mail_error: String(mailErr)})).setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ok: true, otpSent: true, maskedEmail: maskEmail(targetEmail)})).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "verify_pro_otp") {
+    var phoneV = (e.parameter.phone || "").trim();
+    var emailV = (e.parameter.email || "").trim().toLowerCase();
+    var devIdV = (e.parameter.deviceId || "").trim();
+    var otpIn = (e.parameter.otp || "").trim();
+    var resV = findMatchingSub(ss, appId, phoneV, emailV);
+    if (resV.expiredRow) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, expired: true})).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (!resV.row) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, revoked: resV.foundRejected})).setMimeType(ContentService.MimeType.JSON);
+    }
+    var boundDevV = String(resV.row[10] || "").trim();
+    if (boundDevV && devIdV && boundDevV !== devIdV) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, blocked: true, reason: "device_mismatch"})).setMimeType(ContentService.MimeType.JSON);
+    }
+    var cacheKeyV = "dig_otp_" + resV.rowIdx + "_" + (devIdV || "nodev");
+    var savedOtp = CacheService.getScriptCache().get(cacheKeyV);
+    if (!savedOtp || otpIn !== savedOtp) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, wrong_otp: true})).setMimeType(ContentService.MimeType.JSON);
+    }
+    CacheService.getScriptCache().remove(cacheKeyV);
+    if (!boundDevV && devIdV) {
+      ensureSubHeaders(resV.sub);
+      resV.sub.getRange(resV.rowIdx, 11).setValue(devIdV);
+    }
+    return ContentService.createTextOutput(JSON.stringify({
+      pro: true,
+      plan: resV.row[5] || "PRO",
+      expiry: resV.row[11] ? String(resV.row[11]) : "",
+      bound: true
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "check_pro") {
+    var phoneC = (e.parameter.phone || "").trim();
+    var emailC = (e.parameter.email || "").trim().toLowerCase();
+    var devIdC = (e.parameter.deviceId || "").trim();
+    var resC = findMatchingSub(ss, appId, phoneC, emailC);
+    if (resC.expiredRow) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, expired: true})).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (!resC.row) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, revoked: resC.foundRejected})).setMimeType(ContentService.MimeType.JSON);
+    }
+    var boundDevC = String(resC.row[10] || "").trim();
+    if (!boundDevC) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, need_otp: true})).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (devIdC && boundDevC !== devIdC) {
+      return ContentService.createTextOutput(JSON.stringify({pro: false, blocked: true, reason: "device_mismatch"})).setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({
+      pro: true,
+      plan: resC.row[5] || "PRO",
+      expiry: resC.row[11] ? String(resC.row[11]) : ""
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 
   if (action === "get_locks") {
@@ -280,7 +448,9 @@ function doGet(e) {
       subs.push({
         row: k + 1,
         time: subsRaw[k][0], name: subsRaw[k][1], phone: subsRaw[k][2], email: subsRaw[k][3],
-        school: subsRaw[k][4], plan: subsRaw[k][5], amount: subsRaw[k][6], utr: subsRaw[k][7], status: subsRaw[k][8], app: subApp, deviceId: String(subsRaw[k][10] || "")
+        school: subsRaw[k][4], plan: subsRaw[k][5], amount: subsRaw[k][6], utr: subsRaw[k][7],
+        status: subsRaw[k][8], app: subApp, deviceId: String(subsRaw[k][10] || ""),
+        expiry: subsRaw[k][11] ? String(subsRaw[k][11]) : ""
       });
     }
 

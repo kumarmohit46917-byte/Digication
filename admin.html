@@ -505,7 +505,7 @@
     var em = ($("vipEmail").value||"").trim();
     var pl = ($("vipPlan").value||"").trim() || "Friend Free PRO";
     if(!ph && !em){ toast("Friend ka Mobile ya Email daalein!"); return; }
-    postAction({action:"grant_free_pro", name:nm, phone:ph, email:em, plan:pl}).then(function(){
+    var dy=Number(($("vipDays")&&$("vipDays").value)||30); postAction({action:"grant_free_pro", name:nm, phone:ph, email:em, plan:pl, days:dy}).then(function(){
       toast("🎁 Free PRO Granted to " + nm + "!");
       $("vipName").value=""; $("vipPhone").value=""; $("vipEmail").value="";
       setTimeout(loadData, 1000);
@@ -602,8 +602,8 @@
               "<td>"+esc(s.phone)+"<br><small>"+esc(s.email)+"</small></td>"+
               "<td>"+esc(s.plan)+"<br><b>&#8377;"+esc(s.amount)+"</b></td>"+
               "<td><code>"+esc(s.utr)+"</code></td>"+
-              "<td><span class='badge "+bCls+"'>"+esc(st)+"</span>"+(s.deviceId?"<br><small style='color:#059669'>📱 "+esc(s.deviceId.slice(0,10))+"…</small>":"<br><small style='color:#94a3b8'>🔓 Unbound</small>")+"</td>"+
-              "<td><button class='btn ok' data-act='APPROVED' data-r='"+s.row+"'>Approve</button> <button class='btn bad' data-act='REJECTED' data-r='"+s.row+"'>Reject</button>"+(s.deviceId?" <button class='btn' style='background:#f59e0b;color:#fff' data-reset-dev='"+s.row+"'>Reset Device</button>":"")+"</td></tr>";
+              "<td><span class='badge "+bCls+"'>"+esc(st)+"</span>"+(s.deviceId?"<br><small style='color:#059669'>📱 "+esc(s.deviceId.slice(0,10))+"…</small>":"<br><small style='color:#94a3b8'>🔓 Unbound</small>")+(s.expiry?"<br><small style='color:"+(new Date(s.expiry).getTime()<Date.now()?"#dc2626":"#4f46e5")+"'>⏳ "+new Date(s.expiry).toLocaleDateString("en-IN")+"</small>":"")+"</td>"+
+              "<td><button class='btn ok' data-act='APPROVED' data-r='"+s.row+"'>Approve</button> <button class='btn bad' data-act='REJECTED' data-r='"+s.row+"'>Reject</button>"+(s.deviceId?" <button class='btn' style='background:#f59e0b;color:#fff' data-reset-dev='"+s.row+"'>Reset Device</button>":"")+" <button class='btn' style='background:#4338ca;color:#fff' data-ext-exp='"+s.row+"'>Set Days</button></td></tr>";
       }
       $("kRevenue").textContent = "₹" + rev;
       $("tbSubs").innerHTML = sh || "<tr><td colspan='6'>No payments yet.</td></tr>";
@@ -612,6 +612,15 @@
         sbs[j].addEventListener("click", function(){
           var row = +this.getAttribute("data-r"), st = this.getAttribute("data-act");
           postAction({action:"set_sub_status", row:row, status:st}).then(function(){ toast("Updated to "+st); setTimeout(loadData, 1000); });
+        });
+      }
+      var ebs = $("tbSubs").querySelectorAll("button[data-ext-exp]");
+      for(var ej=0;ej<ebs.length;ej++){
+        ebs[ej].addEventListener("click", function(){
+          var row = +this.getAttribute("data-ext-exp");
+          var dStr = prompt("Aaj se kitne din ka validity dena hai? (30 = 1 Month, 365 = 1 Year)", "30");
+          var dNum = Number(dStr || 0);
+          if(dNum > 0) postAction({action:"extend_sub_expiry", row:row, days:dNum}).then(function(){ toast("Validity updated to "+dNum+" days!"); setTimeout(loadData, 1000); });
         });
       }
       var rbs = $("tbSubs").querySelectorAll("button[data-reset-dev]");

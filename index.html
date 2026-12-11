@@ -222,6 +222,31 @@
     border:1px solid var(--line);border-radius:5px;padding:1px 5px}
   html.kbd .opt .klbl{display:inline-block}
   html.kbd :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* v5.21 Grammar Side Drawer & Google Docs Styling */
+.grm-drawer-bd{position:fixed;inset:0;z-index:130;background:rgba(15,23,42,.45);display:none}
+.grm-drawer-bd.on{display:block}
+.grm-drawer{position:fixed;top:0;left:0;bottom:0;width:min(320px,86vw);z-index:131;background:var(--card);border-right:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.22);transform:translateX(-104%);transition:transform .24s ease;display:flex;flex-direction:column}
+.grm-drawer.on{transform:translateX(0)}
+.grm-drawer-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:800;font-size:15px}
+.grm-drawer-list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+.grm-ditem{width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.grm-ditem.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.grm-topic-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;max-width:52vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gdoc-sheet{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);max-width:860px;margin:0 auto}
+.gdoc-title{font-size:19px;font-weight:800;color:var(--ink);margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid var(--accentSoft)}
+.gdoc-sec{margin-bottom:20px}
+.gdoc-sec h4{font-size:15px;font-weight:800;color:var(--accent);border-left:4px solid var(--accent);padding-left:10px;margin:0 0 10px;line-height:1.35}
+.gdoc-callout{background:var(--accentSoft);border-left:4px solid var(--accent);border-radius:10px;padding:12px 14px;margin-bottom:10px;font-size:13.8px;line-height:1.65}
+.gdoc-callout p{margin:0 0 7px}
+.gdoc-callout p:last-child{margin-bottom:0}
+.gdoc-tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--line);margin-top:6px}
+.gdoc-tbl{width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.5}
+.gdoc-tbl th{background:var(--accentSoft);color:var(--accent);font-weight:800;padding:9px 11px;text-align:left;border-bottom:2px solid var(--line)}
+.gdoc-tbl td{padding:8px 11px;border-top:1px solid var(--line);vertical-align:top}
+.gdoc-tbl tr:nth-child(even) td{background:var(--soft)}
+.gdoc-letter{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.7}
+.gdoc-letter p{margin:0 0 6px}
 </style>
 
 <meta name="theme-color" content="#4338ca">
@@ -2877,14 +2902,20 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
 
 <!-- GRAMMAR NOTES OVERLAY (HINDI & ENGLISH) -->
 <div class="up-ov" id="upGrmNotesOv">
-  <div class="up-top">
+  <div class="up-top" style="gap:8px">
     <button class="iconbtn" id="upGrmNotesClose" type="button">&#10005;</button>
-    <div class="tb-title"><div class="t1" id="upGrmNotesTtl">Grammar Notes</div><div class="t2">Topic-wise Rules, Examples &amp; VVI Notes</div></div>
+    <button class="iconbtn" id="upGrmMenuBtn" type="button" title="All Topics">&#9776;</button>
+    <div class="tb-title"><div class="t1" id="upGrmNotesTtl">Grammar Notes</div><div class="t2" id="upGrmNotesSub">Topic-wise Full Notes</div></div>
+    <button type="button" class="grm-topic-pill" id="upGrmCurTopicBtn">Topics &#9662;</button>
   </div>
-  <div class="up-tabs" id="upGrmNotesTabs"></div>
   <div class="grm-mbar" id="upGrmModeBar"><button type="button" class="grm-mbtn on" data-gm="notes">&#128214; Notes</button><button type="button" class="grm-mbtn" data-gm="flash">&#127183; Flashcards</button><button type="button" class="grm-mbtn" data-gm="slides">&#127916; Slides</button><button type="button" class="grm-mbtn" data-gm="match">&#9889; Match &amp; Play</button></div>
-  <div class="up-scroll">
-    <div class="up-sum-wrap" id="upGrmNotesBody"></div>
+  <div class="up-scroll" id="upGrmScroll">
+    <div class="up-sum-wrap" id="upGrmNotesBody" style="max-width:900px"></div>
+  </div>
+  <div class="grm-drawer-bd" id="upGrmDrawerBd"></div>
+  <div class="grm-drawer" id="upGrmDrawer">
+    <div class="grm-drawer-hd"><span id="upGrmDrawerTtl">All Topics</span><button class="iconbtn" id="upGrmDrawerClose" type="button">&#10005;</button></div>
+    <div class="grm-drawer-list" id="upGrmNotesTabs"></div>
   </div>
 </div>
 
@@ -3125,7 +3156,15 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
         <input type="text" id="upInUtr" placeholder="जैसे: 432198765432">
       </div>
       <button class="up-full-btn" id="upSubmitUtrBtn" type="button">&#10003; Submit Payment &amp; Request Unlock</button>
-      <button class="up-btn-sec" id="upCheckProBtn" type="button">&#128260; Check Approval Status (Verify PRO)</button>
+      <button class="up-btn-sec" id="upCheckProBtn" type="button">&#128260; Get 6-Digit Email OTP &amp; Verify PRO</button>
+      <div id="upOtpBox" style="display:none;margin-top:10px;padding:12px;border-radius:12px;background:var(--accentSoft);border:1.5px solid var(--accent)">
+        <div style="font-size:12.5px;font-weight:800;color:var(--accent);margin-bottom:6px" id="upOtpPrompt">&#128231; Registered Email par 6-digit OTP bheja gaya hai:</div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="upInOtp" maxlength="6" inputmode="numeric" placeholder="6-digit OTP daalein" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:16px;font-weight:800;letter-spacing:3px;text-align:center">
+          <button type="button" id="upVerifyOtpBtn" style="padding:10px 14px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:800;cursor:pointer">&#128275; Verify OTP</button>
+        </div>
+      </div>
+
       <div style="font-size:11.5px;color:var(--ink2);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px">&#128274; <b>1-Device Security:</b> Ek subscription sirf aapke isi device par active rahega. Dusre phone par share karne par account block ho sakta hai.</div>
       <div class="up-msg" id="upSubMsg"></div>
     </div>
@@ -3211,6 +3250,10 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     if(!p || p.active !== true) return false;
     if(p.ownerDemo === true) return true;
     if(p.deviceId && p.deviceId !== getDeviceId()) return false;
+    if(p.expiry){
+      var expMs = new Date(p.expiry).getTime();
+      if(!isNaN(expMs) && Date.now() > expMs) return false;
+    }
     return true;
   }
   var DEFAULT_LOCKS = {
@@ -3521,37 +3564,67 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     });
   });
   $("upCheckProBtn").addEventListener("click", function(){
-    if(!prof || (!prof.phone && !prof.email)){
-      showSubMsg("err", "Pehle Profile me apna Mobile Number ya Email save karein.");
+    if(!prof || !prof.phone || !prof.email){
+      showSubMsg("err", "Security ke liye Profile me apna Mobile Number aur Email DONO save karein.");
       return;
     }
     var cfg = getCfg();
-    if(!cfg.scriptUrl){
-      showSubMsg("err", "Google Sheet Script URL set nahi hai.");
-      return;
-    }
-    showSubMsg("info", "Checking status from Google Sheet...");
+    if(!cfg.scriptUrl){ showSubMsg("err", "Google Sheet Script URL set nahi hai."); return; }
+    showSubMsg("info", "Checking subscription & sending 6-digit OTP to your email...");
     var devId = getDeviceId();
-    var url = cfg.scriptUrl + "?action=check_pro&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||"") + "&deviceId=" + encodeURIComponent(devId);
+    var url = cfg.scriptUrl + "?action=send_pro_otp&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||"") + "&deviceId=" + encodeURIComponent(devId);
     fetch(url).then(function(r){ return r.json(); }).then(function(d){
-      if(d && d.pro){
-        saveP("pro_state", {active:true, plan:d.plan||selPlan, deviceId:devId, at:Date.now()});
-        updateProBadge();
-        if(typeof renderChapterList==="function") renderChapterList();
-        renderWDrawer();
-        showSubMsg("ok", "🎉 Mubarak ho! Aapka DIGICATION PRO is device par unlock ho gaya hai!");
-        showToast("🎉 PRO Unlocked (1-Device Protected)!");
-        setTimeout(function(){ $("upSubModal").classList.remove("on"); }, 1200);
+      if(d && d.ok && d.otpSent){
+        $("upOtpBox").style.display = "block";
+        $("upOtpPrompt").textContent = "📧 " + (d.maskedEmail||prof.email) + " par 6-digit OTP bheja gaya hai:";
+        $("upInOtp").value = "";
+        $("upInOtp").focus();
+        showSubMsg("ok", "6-digit OTP aapke registered email par bhej diya gaya hai! OTP daalkar Verify karein.");
       } else if(d && (d.blocked || d.reason==="device_mismatch")){
         saveP("pro_state", {active:false});
         updateProBadge();
         showSubMsg("err", "⚠️ Ye subscription pehle se kisi doosre device par active hai! Ek subscription sirf 1 device par chalta hai.");
+      } else if(d && d.expired){
+        saveP("pro_state", {active:false});
+        updateProBadge();
+        showSubMsg("err", "⏳ Aapka PRO plan expire ho chuka hai. Naya plan lekar renew karein.");
+      } else if(d && d.revoked){
+        showSubMsg("err", "❌ Aapka payment reject/revoke ho gaya hai. Sahi UTR ke saath submit karein.");
       } else {
-        showSubMsg("err", "Abhi PENDING hai. Payment verify hone ke baad dobara Check karein.");
+        showSubMsg("err", "Abhi PENDING hai ya Mobile+Email match nahi hua. Profile me wahi Mobile aur Email daalein jo payment ke time diya tha.");
       }
     }).catch(function(){
       showSubMsg("err", "Network error ya Script URL galat hai. Dobara try karein.");
     });
+  });
+  $("upVerifyOtpBtn").addEventListener("click", function(){
+    var otp = ($("upInOtp").value||"").trim();
+    if(!/^[0-9]{6}$/.test(otp)){
+      showSubMsg("err", "Kripya sahi 6-digit OTP daalein.");
+      return;
+    }
+    var cfg = getCfg();
+    var devId = getDeviceId();
+    showSubMsg("info", "Verifying 6-digit OTP...");
+    var url = cfg.scriptUrl + "?action=verify_pro_otp&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||"") + "&deviceId=" + encodeURIComponent(devId) + "&otp=" + encodeURIComponent(otp);
+    fetch(url).then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.pro){
+        saveP("pro_state", {active:true, plan:d.plan||selPlan, expiry:d.expiry||"", deviceId:devId, at:Date.now()});
+        updateProBadge();
+        if(typeof renderChapterList==="function") renderChapterList();
+        renderWDrawer();
+        $("upOtpBox").style.display = "none";
+        showSubMsg("ok", "🎉 Mubarak ho! OTP verify ho gaya aur PRO is device par unlock ho gaya hai!");
+        showToast("🎉 PRO Unlocked (OTP + 1-Device Protected)!");
+        setTimeout(function(){ $("upSubModal").classList.remove("on"); }, 1200);
+      } else if(d && d.wrong_otp){
+        showSubMsg("err", "❌ Galat ya expired OTP! Email check karein ya naya OTP mangwayein.");
+      } else if(d && (d.blocked || d.reason==="device_mismatch")){
+        showSubMsg("err", "⚠️ Ye subscription kisi doosre device par bound hai!");
+      } else {
+        showSubMsg("err", "OTP verify nahi ho saka. Dobara koshish karein.");
+      }
+    }).catch(function(){ showSubMsg("err", "Network error. Dobara try karein."); });
   });
 
   // Share / Install link button
@@ -4148,6 +4221,13 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     grmMatchState = {left:left, right:right, selL:null, done:{}, score:0, streak:0, total:picked.length};
   }
 
+
+  function openGrmDrawer(){ if($("upGrmDrawer")) $("upGrmDrawer").classList.add("on"); if($("upGrmDrawerBd")) $("upGrmDrawerBd").classList.add("on"); }
+  function closeGrmDrawer(){ if($("upGrmDrawer")) $("upGrmDrawer").classList.remove("on"); if($("upGrmDrawerBd")) $("upGrmDrawerBd").classList.remove("on"); }
+  if($("upGrmMenuBtn")) $("upGrmMenuBtn").addEventListener("click", openGrmDrawer);
+  if($("upGrmCurTopicBtn")) $("upGrmCurTopicBtn").addEventListener("click", openGrmDrawer);
+  if($("upGrmDrawerClose")) $("upGrmDrawerClose").addEventListener("click", closeGrmDrawer);
+  if($("upGrmDrawerBd")) $("upGrmDrawerBd").addEventListener("click", closeGrmDrawer);
   function renderGrmNotes(){
     var isEn = (curSubj === "en");
     var list = isEn ? EN_GRM_TOPICS : HI_GRM_NOTES;
@@ -4156,7 +4236,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     var th = "";
     for(var i=0;i<list.length;i++){
       var gFree = isPro() || !(window.__digLocks && window.__digLocks.lockGrmNotes) || (window.__digFreeGrmIdx ? window.__digFreeGrmIdx(isEn?"en":"hi", i) : i<2);
-      th += '<button type="button" class="'+(i===grmNoteIdx?'on':'')+'" data-ni="'+i+'">'+esc(list[i].t)+(gFree?'':' 🔒')+'</button>';
+      th += '<button type="button" class="grm-ditem'+(i===grmNoteIdx?' on':'')+'" data-ni="'+i+'"><span>'+(i+1)+'. '+esc(list[i].t)+'</span><span>'+(gFree?'':'🔒')+'</span></button>';
     }
     $("upGrmNotesTabs").innerHTML = th;
     var tbs = $("upGrmNotesTabs").querySelectorAll("button");
@@ -4166,7 +4246,7 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
         var gFree = isPro() || !(window.__digLocks && window.__digLocks.lockGrmNotes) || (window.__digFreeGrmIdx ? window.__digFreeGrmIdx(isEn?"en":"hi", ni) : ni<2);
         if(!gFree){ openSubModal(); return; }
         grmNoteIdx = ni; grmFcIdx = 0; grmFcFlip = false; grmSlideIdx = 0; grmSlideRev = false; grmMatchState = null;
-        renderGrmNotes();
+        closeGrmDrawer(); if($("upGrmScroll")) $("upGrmScroll").scrollTop=0; renderGrmNotes();
       });
     }
     // Sync mode bar buttons
@@ -4185,6 +4265,8 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     }
 
     var cur = list[grmNoteIdx];
+    if($("upGrmCurTopicBtn")) $("upGrmCurTopicBtn").textContent = (grmNoteIdx+1) + "/" + list.length + " · " + cur.t + " ▾";
+    if($("upGrmDrawerTtl")) $("upGrmDrawerTtl").textContent = isEn ? "English Grammar ("+list.length+")" : "हिंदी व्याकरण ("+list.length+")";
     var cards = buildGrmCards(isEn, grmNoteIdx);
     var body = $("upGrmNotesBody");
 
@@ -4288,37 +4370,50 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
       return;
     }
 
-    // Default: Notes Mode
-    var bh = '<div class="up-sum-card"><div class="up-sum-hd"><div><b>'+esc(cur.t)+'</b><span>'+(isEn?'English Grammar Rules &amp; Notes':'बिहार बोर्ड कक्षा 12 हिंदी व्याकरण नोट्स')+'</span></div></div><div class="up-sum-body show"><div class="up-sum-sec"><h4>'+(isEn?'Rules &amp; Concepts':'मुख्य नियम एवं पहचान')+'</h4><ul>';
-    for(var r=0;r<cur.r.length;r++) bh += '<li>'+esc(cur.r[r])+'</li>';
-    bh += '</ul></div><div class="up-sum-sec"><h4>'+(isEn?'Examples':'उदाहरण')+'</h4><ul>';
-    for(var x=0;x<cur.ex.length;x++) bh += '<li>'+esc(cur.ex[x])+'</li>';
-    bh += '</ul></div>';
-    if(cur.blocks && cur.blocks.length){
-      for(var b=0;b<cur.blocks.length;b++){
-        var blk = cur.blocks[b];
-        bh += '<div class="up-sum-sec"><h4>'+esc(blk.h)+'</h4>';
+    // Default: Notes Mode (100% Google Docs Style)
+    var bh = '<div class="gdoc-sheet"><h3 class="gdoc-title">'+esc(cur.t)+'</h3>';
+    var blks = cur.blocks || [];
+    if(blks.length){
+      for(var b=0;b<blks.length;b++){
+        var blk = blks[b];
+        var isLetterOrEssay = /Example|उदाहरण|Letter|Application|पत्र|निबंध|संक्षेपण|Passage|Precis/i.test(blk.h||"");
+        var isRule = /नियम|Rule|Golden|Trick|ट्रिक|Checklist|Format|प्रारूप|विस्तृत/i.test(blk.h||"");
+        bh += '<div class="gdoc-sec"><h4>'+esc(blk.h)+'</h4>';
+        if(blk.items && blk.items.length){
+          bh += '<div class="'+(isLetterOrEssay ? "gdoc-letter" : (isRule ? "gdoc-callout" : "gdoc-callout"))+'">';
+          for(var ii=0;ii<blk.items.length;ii++){
+            var ln = String(blk.items[ii]);
+            var cIdx = ln.indexOf(":");
+            if(cIdx > 0 && cIdx < 45 && !/^https?:/i.test(ln)){
+              bh += '<p><b>'+esc(ln.slice(0, cIdx+1))+'</b>'+esc(ln.slice(cIdx+1))+'</p>';
+            } else {
+              bh += '<p>'+esc(ln)+'</p>';
+            }
+          }
+          bh += '</div>';
+        }
         if(blk.rows && blk.rows.length){
-          bh += '<div style="overflow-x:auto"><table class="up-tbl" style="width:100%;font-size:12.5px;border-collapse:collapse">';
+          bh += '<div class="gdoc-tbl-wrap"><table class="gdoc-tbl">';
           for(var ri=0;ri<blk.rows.length;ri++){
             bh += '<tr>';
             for(var ci=0;ci<blk.rows[ri].length;ci++){
               var tag = (ri===0?'th':'td');
-              bh += '<'+tag+' style="border:1px solid var(--line);padding:6px 8px;text-align:left">'+esc(blk.rows[ri][ci])+'</'+tag+'>';
+              bh += '<'+tag+'>'+esc(blk.rows[ri][ci])+'</'+tag+'>';
             }
             bh += '</tr>';
           }
           bh += '</table></div>';
         }
-        if(blk.items && blk.items.length){
-          bh += '<ul>';
-          for(var ii=0;ii<blk.items.length;ii++) bh += '<li>'+esc(blk.items[ii])+'</li>';
-          bh += '</ul>';
-        }
         bh += '</div>';
       }
+    } else {
+      bh += '<div class="gdoc-sec"><h4>'+(isEn?'Rules &amp; Concepts':'मुख्य नियम एवं पहचान')+'</h4><div class="gdoc-callout">';
+      for(var r=0;r<cur.r.length;r++) bh += '<p>'+esc(cur.r[r])+'</p>';
+      bh += '</div></div><div class="gdoc-sec"><h4>'+(isEn?'Examples':'उदाहरण')+'</h4><div class="gdoc-letter">';
+      for(var x=0;x<cur.ex.length;x++) bh += '<p>'+esc(cur.ex[x])+'</p>';
+      bh += '</div></div>';
     }
-    bh += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">';
+    bh += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">';
     bh += '<button type="button" class="grm-mbtn on" id="grmJumpFlash">&#127183; Flashcards ('+cards.length+')</button>';
     bh += '<button type="button" class="grm-mbtn" id="grmJumpSlides">&#127916; Slides</button>';
     bh += '<button type="button" class="grm-mbtn" id="grmJumpMatch">&#9889; Match &amp; Play</button>';
@@ -4337,11 +4432,11 @@ Object.assign(window.__PDFS, {"en01": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZ
     var cfg = getCfg();
     if(!cfg.scriptUrl || !prof || (!prof.phone && !prof.email) || !navigator.onLine) return;
     var lastChk = Number(loadJ("last_pro_bg_chk", 0) || 0);
-    if(Date.now() - lastChk < 7200000) return;
+    if(Date.now() - lastChk < 300000) return;
     saveP("last_pro_bg_chk", Date.now());
     var url = cfg.scriptUrl + "?action=check_pro&app=DIGICATION-12&phone=" + encodeURIComponent(prof.phone||"") + "&email=" + encodeURIComponent(prof.email||"") + "&deviceId=" + encodeURIComponent(getDeviceId());
     fetch(url).then(function(r){ return r.json(); }).then(function(d){
-      if(d && (d.blocked || d.reason==="device_mismatch" || d.revoked)){
+      if(d && (d.blocked || d.reason==="device_mismatch" || d.revoked || d.expired || d.need_otp)){
         saveP("pro_state", {active:false});
         updateProBadge();
         if(typeof renderChapterList==="function") renderChapterList();
