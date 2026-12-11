@@ -105,6 +105,7 @@
         </div>
         <div class="fgrp"><label>Plan Label</label><input type="text" id="vipPlan" value="Friend Free PRO"></div>
         <button class="btn pri" id="grantProBtn" style="width:100%">&#127873; Grant Free PRO Access</button>
+        <div id="vipOtpBanner" style="display:none;margin-top:10px;padding:12px;border-radius:12px;background:#eef2ff;border:1.5px solid #4f46e5;text-align:center"></div>
       </div>
 
       <div style="background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:12px">
@@ -533,10 +534,36 @@
     var em = ($("vipEmail").value||"").trim();
     var pl = ($("vipPlan").value||"").trim() || "Friend Free PRO";
     if(!ph && !em){ toast("Friend ka Mobile ya Email daalein!"); return; }
-    var dy=Number(($("vipDays")&&$("vipDays").value)||30); postAction({action:"grant_free_pro", name:nm, phone:ph, email:em, plan:pl, days:dy}).then(function(){
-      toast("🎁 Free PRO Granted to " + nm + "!");
-      $("vipName").value=""; $("vipPhone").value=""; $("vipEmail").value="";
-      setTimeout(loadData, 1000);
+    if(!cfg.url){ toast("Pehle Setup tab me Script URL daalein!"); return; }
+    var dy = Number(($("vipDays")&&$("vipDays").value)||30);
+    var box = $("vipOtpBanner");
+    if(box){ box.style.display="block"; box.innerHTML="<b>Generating 6-digit Friend OTP...</b>"; }
+    var qUrl = cfg.url + "?action=grant_free_pro&app=" + encodeURIComponent(activeApp)
+      + "&name=" + encodeURIComponent(nm) + "&phone=" + encodeURIComponent(ph)
+      + "&email=" + encodeURIComponent(em) + "&plan=" + encodeURIComponent(pl)
+      + "&days=" + encodeURIComponent(String(dy)) + "&_t=" + Date.now();
+    fetch(qUrl).then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.ok && d.vipOtp){
+        toast("🎁 OTP Ready: " + d.vipOtp);
+        if(box){
+          box.innerHTML = '<div style="font-size:12px;font-weight:800;color:#3730a3;margin-bottom:4px">&#128273; Friend Activation OTP ('+esc(nm)+')</div>'
+            + '<div style="font-size:26px;font-weight:900;letter-spacing:5px;color:#1e1b4b;margin:4px 0">' + esc(d.vipOtp) + '</div>'
+            + '<div style="font-size:11.5px;color:'+(d.emailSent?'#065f46':'#b91c1c')+';margin-bottom:6px">'
+            + (d.emailSent ? '&#9989; Email bhej diya gaya: ' + esc(d.ownerEmail) : '&#9888;&#65039; Apps Script re-deploy / MailApp authorize karein (' + esc(d.mailErr||'Email blocked') + ')')
+            + '</div>'
+            + '<button type="button" class="btn pri" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+esc(d.vipOtp)+'\')">&#128203; Copy OTP</button>';
+        }
+        $("vipName").value=""; $("vipPhone").value=""; $("vipEmail").value="";
+        setTimeout(loadData, 900);
+      } else {
+        throw new Error("Old GAS deployment");
+      }
+    }).catch(function(){
+      postAction({action:"grant_free_pro", name:nm, phone:ph, email:em, plan:pl, days:dy}).then(function(){
+        if(box){ box.innerHTML = "&#9888;&#65039; Request bheji gayi, lekin naya <b>Google_Apps_Script.gs (v5.33)</b> deploy karna zaroori hai tabhi OTP turant dikhega aur email aayega."; }
+        toast("Please re-deploy Google_Apps_Script.gs v5.33!");
+        setTimeout(loadData, 1000);
+      });
     });
   });
   $("savePricingBtn").addEventListener("click", function(){

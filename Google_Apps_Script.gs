@@ -209,8 +209,8 @@ function doPost(e) {
     var vipRowIdx = subF.getLastRow();
     CacheService.getScriptCache().put("dig_vip_otp_" + vipRowIdx, vipOtp, 86400);
     try {
-      var ownerEmail = "";
-      try { ownerEmail = Session.getEffectiveUser().getEmail(); } catch(e1) {}
+      var ownerEmail = "kumarmohit46917@gmail.com";
+      if (!ownerEmail) { try { ownerEmail = Session.getEffectiveUser().getEmail(); } catch(e1) {} }
       if (!ownerEmail) { try { ownerEmail = Session.getActiveUser().getEmail(); } catch(e2) {} }
       if (ownerEmail && ownerEmail.indexOf("@") !== -1) {
         MailApp.sendEmail({
@@ -357,6 +357,40 @@ function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var action = e.parameter.action || "";
   var appId = e.parameter.app || "DIGICATION-12";
+
+  if (action === "grant_free_pro") {
+    var subG = getOrMakeSheet(ss, "Subscriptions", ["Timestamp", "Name", "Mobile", "Email", "School", "Plan", "Amount", "UTR", "Status", "App", "DeviceId", "ExpiryDate"]);
+    ensureSubHeaders(subG);
+    var gName = (e.parameter.name || "Friend VIP").trim();
+    var gPhone = (e.parameter.phone || "").trim();
+    var gEmail = (e.parameter.email || "").trim();
+    var gPlan = (e.parameter.plan || "Friend Free PRO").trim();
+    var gDays = Number(e.parameter.days || 30);
+    var expG = calcExpiryIso(gPlan, gDays);
+    var vipOtpG = String(Math.floor(100000 + Math.random() * 900000));
+    subG.appendRow([new Date(), gName, gPhone, gEmail, "Owner VIP", gPlan, 0, "VIP-OTP:" + vipOtpG, "PENDING_OTP", appId, "", expG]);
+    var vipRowG = subG.getLastRow();
+    CacheService.getScriptCache().put("dig_vip_otp_" + vipRowG, vipOtpG, 86400);
+    var ownerEmailG = "kumarmohit46917@gmail.com";
+    var mailOk = false, mailErr = "";
+    try {
+      MailApp.sendEmail({
+        to: ownerEmailG,
+        subject: "DIGICATION Friend PRO OTP: " + vipOtpG + " (" + gName + ")",
+        body: "DIGICATION Friend Free PRO Activation OTP:\n\n"
+          + "Friend Name: " + gName + "\n"
+          + "Mobile: " + (gPhone || "-") + "\n"
+          + "Email: " + (gEmail || "-") + "\n"
+          + "Validity: " + gDays + " days\n\n"
+          + "6-Digit Activation OTP: " + vipOtpG + "\n\n"
+          + "Apne dost ko ye 6-digit OTP batayein. Student App me 'Have Owner / Friend OTP? Enter 6-Digit OTP' par daalte hi turant uska PRO chalu ho jayega."
+      });
+      mailOk = true;
+    } catch(me) { mailErr = String(me); }
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true, vipOtp: vipOtpG, emailSent: mailOk, ownerEmail: ownerEmailG, mailErr: mailErr
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
 
   if (action === "send_pro_otp") {
     var phone = (e.parameter.phone || "").trim();
